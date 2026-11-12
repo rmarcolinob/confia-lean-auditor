@@ -1,0 +1,12 @@
+{
+  "name": "confia-e2e",
+  "private": true,
+  "description": "Playwright functional suite against the real FastAPI + Lean engine.",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}
