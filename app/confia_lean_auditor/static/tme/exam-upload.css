@@ -1,0 +1,44 @@
+/* Prova completa em PDF (F6d): envio, etapas do processamento e atribuição de páginas. */
+.choice-row[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tme-new-form > .exam-pdf-field { grid-column: 1 / -1; }
+.exam-pdf-field input[type="file"] { padding: 10px; border: 1px dashed var(--confia-blue-line); border-radius: var(--confia-radius-sm); background: var(--confia-blue-light); }
+
+.exam-processing { display: grid; gap: 20px; }
+.exam-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.exam-stages li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm); background: var(--confia-surface); color: var(--confia-muted); font-size: var(--confia-font-caption); }
+.exam-stages li::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--confia-border); }
+.exam-stages li[data-state="done"] { color: var(--confia-green-ink); }
+.exam-stages li[data-state="done"]::before { background: var(--confia-green); }
+.exam-stages li[data-state="now"] { color: var(--confia-navy); border-color: var(--confia-blue); background: var(--confia-blue-light); font-weight: 600; }
+.exam-stages li[data-state="now"]::before { background: var(--confia-blue); animation: exam-pulse 1.2s ease-in-out infinite; }
+.exam-stages li[data-state="blocked"] { color: var(--confia-yellow-ink); border-color: var(--confia-yellow); background: var(--confia-yellow-light); font-weight: 600; }
+.exam-stages li[data-state="blocked"]::before { background: var(--confia-yellow); }
+@keyframes exam-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .exam-stages li[data-state="now"]::before { animation: none; } }
+
+.exam-built { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.exam-built li { display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm); background: var(--confia-surface); font-size: var(--confia-font-caption); color: var(--confia-muted); }
+.exam-built strong { color: var(--confia-navy); font-size: var(--confia-font-body); }
+.exam-built li[data-state="ANALYZED"] span { color: var(--confia-green-ink); }
+.exam-built li[data-state="NO_PAGES"] span, .exam-built li[data-state="ANALYSIS_FAILED"] span { color: var(--confia-yellow-ink); }
+
+.exam-assign { display: grid; gap: 14px; }
+.exam-assign > p { margin: 0; }
+.exam-page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.exam-page-grid.compact { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.exam-page { display: grid; gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm); background: var(--confia-surface); }
+.exam-page[data-ocr="FAILED"] { border-color: var(--confia-yellow); }
+.exam-page img { display: block; width: 100%; height: auto; aspect-ratio: auto; border: 1px solid var(--confia-border); border-radius: 6px; background: #fff; }
+.exam-page figcaption { display: grid; gap: 4px; font-size: var(--confia-font-caption); }
+.exam-page figcaption strong { color: var(--confia-navy); }
+.exam-page select { width: 100%; min-height: 40px; }
+
+.exam-pending { display: grid; gap: 8px; margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--confia-blue-line); border-radius: var(--confia-radius-sm); background: var(--confia-blue-light); }
+.exam-pending h2 { margin: 0; font-size: var(--confia-font-label); color: var(--confia-navy); }
+.exam-pending ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.exam-pending li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--confia-font-caption); color: var(--confia-muted); }
+.exam-pending li[data-status="PAGE_REVIEW"] span, .exam-pending li[data-status="FAILED"] span { color: var(--confia-yellow-ink); font-weight: 600; }
+
+.exam-no-answer { max-width: 760px; }
+
+@media (max-width: 760px) { .choice-row[data-count="3"] { grid-template-columns: 1fr; } }

@@ -1,0 +1,45 @@
+/* Prova completa (F6c): abas por questão com estado e revisão por questão. Visual do protótipo aprovado. */
+.exam-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.exam-tabs .exam-tab { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2px 8px; padding: 8px 14px; min-height: 52px; background: var(--confia-surface); border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm, 10px); color: var(--confia-navy); text-align: left; }
+.exam-tabs strong { grid-column: 1; font-size: 15px; }
+.exam-tabs span { grid-column: 1; font-size: 13px; color: var(--confia-muted); font-variant-numeric: tabular-nums; }
+.exam-tabs .exam-dot { grid-column: 2; grid-row: 1 / span 2; }
+/* Largura fixa: a bolinha não muda de lugar quando a palavra troca. */
+.exam-tabs em { grid-column: 3; grid-row: 1 / span 2; min-width: 82px; font-size: 13px; font-style: normal; font-weight: 600; color: var(--confia-muted); }
+.exam-tabs .exam-tab[aria-current="step"] { border-color: var(--confia-blue); box-shadow: 0 0 0 2px var(--confia-blue-light); background: var(--confia-blue-light); }
+.exam-dot { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--confia-border); }
+[data-state="pronta"] > .exam-dot { background: var(--confia-blue-line, #7FB2EA); }
+[data-state="revisar"] > .exam-dot, [data-state="revisada"] > .exam-dot { background: var(--confia-yellow); }
+[data-state="confirmada"] > .exam-dot { background: var(--confia-green); }
+[data-state="revisar"] > em, [data-state="revisada"] > em { color: var(--confia-yellow-ink); }
+[data-state="confirmada"] > em { color: var(--confia-green-ink); }
+
+/* A barra de decisão do workspace é flex, fixa no rodapé e esconde botões primários do
+   formulário (correction-workspace.css). A revisão por prova usa duas colunas e o mesmo
+   escopo, com especificidade maior. */
+#app[data-view="workspace"] .decision-bar.review-bar { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: start; gap: 8px 18px; }
+#app[data-view="workspace"] .decision-bar.exam-summary { display: grid; gap: 10px; align-items: start; }
+#app[data-view="workspace"] .decision-bar.review-bar h2 { margin: 0; font-size: 16px; color: var(--confia-navy); }
+.review-info { display: grid; gap: 6px; }
+.review-head { display: flex; align-items: center; gap: 8px; }
+.review-state { font-size: 13px; font-weight: 600; color: var(--confia-muted); }
+.review-head[data-state="revisar"] .review-state, .review-head[data-state="revisada"] .review-state { color: var(--confia-yellow-ink); }
+.review-head[data-state="confirmada"] .review-state { color: var(--confia-green-ink); }
+.review-suggestion { margin: 0; color: var(--confia-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.review-pending { margin: 0; padding: 6px 10px 6px 24px; border-radius: 10px; background: var(--confia-yellow-light); color: var(--confia-yellow-ink); font-size: 13px; }
+#app[data-view="workspace"] .decision-bar.review-bar .review-form { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+#app[data-view="workspace"] .decision-bar.review-bar .review-form > button { display: inline-flex; align-items: center; justify-content: center; }
+#app[data-view="workspace"] .decision-bar.review-bar .review-field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--confia-navy); }
+#app[data-view="workspace"] .decision-bar.review-bar .review-field :is(input, textarea) { width: 100%; min-height: 40px; padding: 8px 10px; font: inherit; font-weight: 400; border: 1px solid var(--confia-border); border-radius: 8px; background: #fff; }
+#app[data-view="workspace"] .decision-bar.review-bar .review-field textarea { resize: vertical; height: 40px; max-height: 140px; }
+.review-confirmed { grid-column: 1 / -2; margin: 0; color: var(--confia-green-ink); font-size: 13.5px; }
+.review-error:empty, .exam-error:empty { display: none; }
+.review-error { grid-column: 1 / -1; margin: 0; }
+.exam-footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid var(--confia-border); }
+.exam-progress { color: var(--confia-muted); font-size: 13.5px; }
+.exam-total { color: var(--confia-navy); font-variant-numeric: tabular-nums; }
+.exam-footer button { margin-left: auto; }
+.exam-summary-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.exam-summary-list li { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 10px; padding: 8px 12px; border: 1px solid var(--confia-border); border-radius: 10px; background: var(--confia-surface); font-variant-numeric: tabular-nums; }
+.exam-adjustments p { margin: 4px 0; font-size: 13.5px; }
+@media (max-width: 900px) { #app[data-view="workspace"] .decision-bar.review-bar, #app[data-view="workspace"] .decision-bar.review-bar .review-form { grid-template-columns: 1fr; } .exam-summary-list li { grid-template-columns: 1fr; } }

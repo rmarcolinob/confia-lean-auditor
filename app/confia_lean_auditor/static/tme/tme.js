@@ -6,18 +6,19 @@
   const Home = window.ConfiaTmeHome;
   const Workspace = window.ConfiaCorrectionWorkspace;
   const Views = window.ConfiaTmeViews;
-  const viewNames = {home:"home",queue:"cases",cases:"cases",new:"new",results:"results",exams:"exams"};
+  const viewNames = {home:"home",queue:"cases",cases:"cases",new:"new",results:"results",exams:"exams",processing:"processing"};
+  const ExamUpload = window.ConfiaExamUpload;
   let currentURL = "", returnTo = {view:"cases",params:{}};
   function locationRoute() {
     const query = new URLSearchParams(window.location.search || "");
     if(query.get("case_id")) return {view:"workspace",caseId:query.get("case_id")};
-    const params={};for(const key of ["search","question","status","source","origin","sample","exam","page"]) if(query.get(key))params[key]=query.get(key);
+    const params={};for(const key of ["search","question","status","source","origin","sample","exam","page","exam_id"]) if(query.get(key))params[key]=query.get(key);
     return {view:viewNames[query.get("view")] || "home",params};
   }
   function writeRoute(view, params={}, caseId=null, replace=false) {
     const query=new URLSearchParams();
     if(caseId) query.set("case_id",caseId);
-    else { if(view!=="home")query.set("view",view==="cases"?"queue":view);for(const key of ["search","question","status","source","origin","sample","exam","page"])if(params[key]&&!(key==="page"&&String(params[key])==="1"))query.set(key,params[key]); }
+    else { if(view!=="home")query.set("view",view==="cases"?"queue":view);for(const key of ["search","question","status","source","origin","sample","exam","page","exam_id"])if(params[key]&&!(key==="page"&&String(params[key])==="1"))query.set(key,params[key]); }
     const url="/tme"+(query.toString()?`?${query}`:"");
     const changed=url!==currentURL;
     if(changed || replace)window.history?.[replace?"replaceState":"pushState"]?.({tme:true,origin:returnTo},"",url);
@@ -31,10 +32,11 @@
     if(view==="cases"||view==="exams"){
       state.filters[view]=params ? {...params} : {...(state.filters[view]||{})};
       params=state.filters[view];
-    }else params={};
+    }else params=view==="processing"&&params?.exam_id?{exam_id:params.exam_id}:{};
+    if(view==="processing"&&!params.exam_id)view="home";
     if(record && !writeRoute(view,params) && state.view===view && state.navigationPending)return state.navigationPending;
     window.scrollTo(0,0);document.querySelector("#main")?.scrollTo?.(0,0);
-    const pending=Promise.resolve(view==="home"?home():view==="new"?newCase():listing(view)).catch(showError)
+    const pending=Promise.resolve(view==="home"?home():view==="new"?newCase():view==="processing"?processing(params.exam_id):listing(view)).catch(showError)
       .finally(()=>{if(state.navigationPending===pending)state.navigationPending=null;});
     state.navigationPending=pending;return pending;
   }
@@ -59,6 +61,18 @@
     };
     render("loading");
     try { summary = await api(`/tme/home-summary?period=${encodeURIComponent(state.homePeriod)}`); render("success"); } catch (_) { summary = undefined; render("error"); }
+    await pendingExams(generation, notice => root.prepend(notice));
+  }
+  async function pendingExams(generation, place) {
+    if (!ExamUpload || !await ExamUpload.enabled()) return;
+    const items = await ExamUpload.pending().catch(() => []);
+    if (items.length && generation === state.generation) place(ExamUpload.PendingNotice(items, id => navigate("processing", { exam_id: id })));
+  }
+  async function processing(examId) {
+    state.view = "processing"; const generation = ++state.generation;
+    show(ExamUpload.Processing({ examId, page: Views.Page, navigate,
+      isCurrent: () => generation === state.generation && state.view === "processing",
+      openCase: id => openCase(id).catch(showError) }));
   }
   const Scan = window.ConfiaTMEScan;
   const maxPages = Scan.maxPages;
@@ -161,6 +175,7 @@
       if(generation!==state.generation)return;
       content.replaceChildren();
       if(isQueue){const cta=Home.PrimaryCorrectionCTA(summary.priority_cases,id=>openCase(id).catch(showError),"success");cta.classList.add("tme-next");box.heading.append(cta);}
+      if(isQueue)pendingExams(generation,notice=>content.prepend(notice));
       if(isQueue||isExams){
         content.append(Views.Filters(values,data.questions,change,reload,isExams));
         if(values.exam)content.append(btn("Todas as provas",()=>navigate("exams"),"home-text-button"));
@@ -175,6 +190,7 @@
     state.view = "new"; const generation=++state.generation;
     const box = Views.Page("Nova correção","Localize uma prova e escolha a forma de entrada da solução."); const form = node("form",undefined,"tme-new-form");
     const skeleton=Views.Loading();box.append(skeleton);show(box);
+    const pdfRequest = ExamUpload ? ExamUpload.enabled() : Promise.resolve(false);
     const select = node("select"); select.required = true;
     const placeholder = node("option", "Selecione uma questão"); placeholder.value = ""; select.appendChild(placeholder);
     try {
@@ -190,23 +206,42 @@
       }
     }
     catch (_) { if(generation===state.generation){box.replaceChildren(box.heading,Views.ErrorState("Não foi possível carregar as questões.",newCase));}return; }
+    const pdfEnabled = await pdfRequest;
     if(generation!==state.generation)return;
     box.replaceChildren(box.heading);
     const code = node("input"); code.required = true; code.maxLength = 80; code.pattern = "[A-Za-z0-9._:/-]+"; code.autocomplete = "off"; code.placeholder = "Ex.: PROVA-2026-0001";
-    form.append(field("Código da prova", code), field("Questão", select), node("p", "Use um código pseudônimo; não informe o nome do participante.", "muted"));
+    const questionField = field("Questão", select);
+    const pdf = node("input"); pdf.type = "file"; pdf.accept = "application/pdf,.pdf";
+    const pdfField = field("PDF da prova inteira", pdf); pdfField.classList.add("exam-pdf-field"); pdfField.hidden = true;
+    form.append(field("Código da prova", code), questionField, node("p", "Use um código pseudônimo; não informe o nome do participante.", "muted"));
     form.appendChild(node("h2", "Forma de entrada"));
     const choices = node("div", undefined, "choice-row"); let mode = null;
-    for (const [name, value] of [["Foto / scan", "IMAGE_SCAN"], ["Escrever no tablet", "DIGITAL_INK"]]) {
-      const choice = btn(name, () => { mode = value; for (const item of choices.children) { item.classList.toggle("selected", item === choice);item.setAttribute("aria-pressed",String(item===choice)); } }, "choice"); choice.setAttribute("aria-pressed","false");choice.prepend(Home.icon(value==="IMAGE_SCAN"?"camera":"tablet"));choices.appendChild(choice);
+    const entries = [["Foto / scan", "IMAGE_SCAN"], ["Escrever no tablet", "DIGITAL_INK"], ...(pdfEnabled ? [["Prova completa em PDF", "EXAM_PDF"]] : [])];
+    choices.dataset.count = String(entries.length);
+    for (const [name, value] of entries) {
+      const choice = btn(name, () => {
+        mode = value; for (const item of choices.children) { item.classList.toggle("selected", item === choice);item.setAttribute("aria-pressed",String(item===choice)); }
+        // A prova em PDF traz todas as questões: a questão sai do formulário e entra o arquivo.
+        const whole = value === "EXAM_PDF"; questionField.hidden = whole; select.required = !whole; pdfField.hidden = !whole; pdf.required = whole; error.textContent = "";
+      }, "choice"); choice.setAttribute("aria-pressed","false");choice.prepend(Home.icon(value==="DIGITAL_INK"?"tablet":value==="EXAM_PDF"?"document":"camera"));choices.appendChild(choice);
     }
     const continueButton=btn("Continuar", async () => {
       if (state.busy || !form.reportValidity()) return;
       if (!mode) { error.textContent = "Escolha uma forma de entrada."; return; }
+      if (mode === "EXAM_PDF") {
+        const file = pdf.files?.[0];
+        if (!file || !(file.type === "application/pdf" || /\.pdf$/i.test(file.name))) { error.textContent = "Escolha o arquivo PDF da prova."; return; }
+        state.busy=true;continueButton.disabled=true;continueButton.textContent="Enviando…";
+        try { const exam = await ExamUpload.upload(code.value.trim(), file); state.busy=false; await navigate("processing", { exam_id: exam.exam_id }); }
+        catch (e) { error.textContent = e.message; }
+        finally {state.busy=false;continueButton.disabled=false;continueButton.textContent="Continuar";}
+        return;
+      }
       state.busy=true;continueButton.disabled=true;
       try { const c = await post("/tme/cases", { problem_id: select.value, external_candidate_ref: code.value.trim(), source_mode: mode }); state.busy=false;await openCase(c.case_id); }
       catch (e) { error.textContent = e.message; }
       finally {state.busy=false;continueButton.disabled=false;}
-    }); const error = node("p", "", "field-error");error.setAttribute("role","alert");form.append(choices,actions(continueButton),error);form.addEventListener("submit",event=>{event.preventDefault();continueButton.click();});box.appendChild(form); show(box);
+    }); const error = node("p", "", "field-error");error.setAttribute("role","alert");form.append(choices,pdfField,actions(continueButton),error);form.addEventListener("submit",event=>{event.preventDefault();continueButton.click();});box.appendChild(form); show(box);
   }
   function steps(active) {
     const list = node("ol", undefined, "steps"); list.setAttribute("aria-label", "Progresso da correção");
@@ -235,9 +270,23 @@
     state.current = c; state.message = ""; state.adjusting = false; state.feedback = local(c).feedback;
     await loadWorkspaceContext();
     if (generation !== state.generation) return;
-    if (!c.submission_id) return c.source_mode === "IMAGE_SCAN" ? renderScan() : renderInk();
+    if (!c.submission_id) {
+      const examFlow = window.ConfiaExamFlow;
+      if (c.exam_id && examFlow && await examFlow.enabled()) {
+        const exam = await examFlow.load(c.exam_id).catch(() => null);
+        if (generation !== state.generation) return;
+        if (exam?.source === "pdf") return renderNoAnswer(c);
+      }
+      return c.source_mode === "IMAGE_SCAN" ? renderScan() : renderInk();
+    }
     try { await loadCaseData(c); if (generation === state.generation) await renderCorrection(); }
     catch (_) { if (generation === state.generation) show(context(c,0),note("Não foi possível carregar a solução. Seus dados permanecem preservados."),actions(btn("Tentar novamente",()=>openCase(caseId).catch(showError)))); }
+  }
+  /* Questão de prova em PDF sem nenhuma página: o avaliador informa a nota e confirma (F6d). */
+  function renderNoAnswer(c) {
+    const panel = card("Sem resposta"); panel.classList.add("exam-no-answer");
+    panel.append(note("Nenhuma página da prova foi atribuída a esta questão. Informe a nota da questão e confirme."));
+    show(context(c, 3), panel, decisionPanel(c, { history: null }, null));
   }
   function renderInk() {
     const c = state.current, box = card("Escrever no tablet");
@@ -398,7 +447,8 @@
     for (let i = 0; i < 3; i++) skeleton.appendChild(node("span")); box.appendChild(skeleton); return box;
   }
   async function renderCorrection() {
-    const c = state.current, saved = await loadCaseData(c);
+    const c = state.current, saved = await loadCaseData(c), examFlow = window.ConfiaExamFlow;
+    if (examFlow && c.exam_id && await examFlow.enabled()) await examFlow.load(c.exam_id).catch(() => null);
     if (state.current !== c || state.view !== "workspace") return;
     state.history = saved.history; root.dataset.decisionState=saved.decision?"finalized":"active";
     const latest = saved.history?.revisions.at(-1), run = runFor(c);
@@ -588,6 +638,9 @@
     await cases(); root.prepend(note("Não há outra correção pendente na fila."));
   }
   function decisionPanel(c, saved, run) {
+    if (window.ConfiaExamFlow?.activeFor(c)) return window.ConfiaExamFlow.ReviewPanel(c, saved, run, {
+      ensureAcceptance: () => ensureAcceptance(c, saved.history, saved.history.revisions.at(-1)),
+      open: id => openCase(id), rerender: () => c.submission_id ? renderCorrection() : openCase(c.case_id, false), setBusy: value => { state.busy = value; } });
     const box = node("section", undefined, "decision-bar"); box.setAttribute("aria-label", "Decisão do avaliador"); box.id="evaluator-decision";
     box.appendChild(node("h2","Decisão do avaliador"));
     const suggestion = node("div", undefined, "decision-suggestion"); suggestion.append(node("span", "Sugestão ConfIA", "quiet-label"), node("strong", run?.result?.score == null ? "Não determinada" : `${String(run.result.score).replace(".", ",")} / ${run.result.max_score}`)); box.appendChild(suggestion);

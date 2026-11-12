@@ -14,7 +14,9 @@ form.addEventListener("submit", async event => {
     });
     document.querySelector("#password").value = "";
     if (!response.ok) { error.textContent = "Credenciais inválidas."; return; }
-    location.replace("/");
+    const next = new URLSearchParams(location.search).get("next") || "";
+    // Só caminho interno: nada de outro host, `//host` ou barra invertida.
+    location.replace(/^\/(?![\/\\])[^\\]*$/.test(next) ? next : "/");
   } catch (_exception) {
     document.querySelector("#password").value = "";
     error.textContent = "Não foi possível entrar. Tente novamente.";

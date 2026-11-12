@@ -35,7 +35,8 @@
     // The catalog is not a roster: count only real, distinct CorrectionCases.
     info.append(n("strong",`Questão ${question(c)||c.problem_id}`),n("span",`${siblings.length} ${siblings.length===1?"questão disponível":"questões disponíveis"}`,"known-questions"),n("span",c.problem_id),n("span",c.source_mode==="IMAGE_SCAN"?"Foto / scan":"Escrita digital","case-source"));
     header.dataset.questionCount=String(siblings.length);
-    header.append(line,info,QuestionNavigator(c,siblings,status,open,busy),steps(active)); return header;
+    const examTabs=root.ConfiaExamFlow?.activeFor(c)?root.ConfiaExamFlow.Tabs(c,open,busy):null;
+    header.append(line,info,examTabs||QuestionNavigator(c,siblings,status,open,busy),steps(active)); return header;
   }
   function ProblemStatement(problem, saved, registry = []) {
     const section=n("section",null,"problem-statement"), heading=n("div",null,"problem-heading"), content=n("div",null,"problem-content"), rich=n("div",null,"problem-rich-text"); content.id="problem-statement";
