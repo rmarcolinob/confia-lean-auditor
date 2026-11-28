@@ -1,0 +1,413 @@
+/* ConfIA /tme — harmonização visual da correção direta.
+   Escopo intencional: rotas de correção DYNAMIC e SPECIALIZED apenas.
+   Reutiliza os tokens de tme-theme.css e não altera comportamento. */
+
+/* 1. Continuidade visual entre home do Professor e correção. */
+body[data-view="new"] .tme-page:has(#confia-preparation),
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) {
+  max-width: var(--confia-content-max);
+  padding-top: 22px;
+  padding-bottom: 80px;
+  color: var(--confia-text);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading {
+  position: relative;
+  padding: 30px 34px;
+  background: linear-gradient(116deg, #eef6ff 0%, #f7fbff 56%, #ffffff 100%);
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius);
+  box-shadow: var(--confia-shadow);
+  margin-bottom: 22px;
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading::before,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading::before {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 34px;
+  top: 0;
+  width: 68px;
+  height: 4px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(90deg,var(--confia-blue),#63aaff);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading h1,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading h1 {
+  margin: 0 0 10px;
+  color: var(--confia-navy);
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -1.1px;
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading p,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading p {
+  max-width: 660px;
+  line-height: 1.5;
+  color: var(--confia-muted);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading > button,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading > button {
+  background: var(--confia-surface);
+  border-color: var(--confia-border);
+  color: var(--confia-blue-dark);
+  padding-inline: 18px;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+/* 2. Biblioteca de questões: um cartão alinhado à home do Professor. */
+body[data-view="new"] .tme-page:has(#confia-preparation) > .tme-panel {
+  margin: 0 0 20px;
+  padding: 26px 30px 24px;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius);
+  background: linear-gradient(115deg,#ffffff 70%,#f2f8ff 100%);
+  box-shadow: var(--confia-shadow);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) > .tme-panel h2 {
+  margin: 0 0 14px;
+  color: var(--confia-navy);
+  font-weight: 750;
+  font-size: var(--confia-font-section);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) > .tme-panel select {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius-sm);
+  background: white;
+  padding: 12px 16px;
+  font-size: var(--confia-font-input);
+  color: var(--confia-text);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) > .tme-panel > p {
+  font-size: var(--confia-font-caption);
+  margin: 8px 0 0;
+  color: var(--confia-muted);
+}
+body[data-view="new"] .tme-page:has(#confia-preparation) > .tme-panel button {
+  margin: 10px 0 0;
+  border-radius: var(--confia-radius-sm);
+  min-height: 42px;
+  padding-inline: 18px;
+  font-weight: 650;
+}
+
+/* 3. Formulário DYNAMIC: agrupamento em cartões, sem alterar elementos. */
+body[data-view="new"] #confia-preparation { gap: 18px; }
+body[data-view="new"] #confia-preparation > .dynamic-form {
+  display: grid;
+  grid-template-columns: repeat(12,minmax(0,1fr));
+  gap: 18px;
+  align-items: start;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 12px;
+  margin: 0;
+  padding: 24px 28px;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius);
+  background: var(--confia-surface);
+  box-shadow: var(--confia-shadow);
+  color: var(--confia-navy);
+  font-size: var(--confia-font-label);
+  font-weight: 700;
+  min-width: 0;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label:nth-of-type(1) {
+  grid-column: 1 / 9; grid-row: 1;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label:nth-of-type(3) {
+  grid-column: 9 / -1; grid-row: 1;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label:nth-of-type(2) {
+  grid-column: 1 / -1; grid-row: 2;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label > :is(input,textarea) {
+  width: 100%; max-width: none; min-height: 50px;
+  padding: 13px 16px;
+  font-size: var(--confia-font-input);
+  font-weight: 450;
+  color: var(--confia-text);
+  border: 1px solid #d6e3f3;
+  border-radius: var(--confia-radius-sm);
+  background: #fdfefe;
+  box-sizing: border-box;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label > textarea {
+  min-height: 130px;
+  line-height: 1.6;
+  resize: vertical;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > label > :is(input,textarea):focus {
+  background: white;
+  border-color: var(--confia-blue);
+  box-shadow: 0 0 0 3px rgb(8 103 217 / 8%);
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > :is(.dynamic-rubric, div, p, button) {
+  grid-column: 1 / -1;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > .dynamic-rubric {
+  grid-row: 3;
+  margin: 0;
+  padding: 30px 32px;
+  border-radius: var(--confia-radius);
+  border: 1px solid var(--confia-border);
+  background: var(--confia-surface);
+  box-shadow: var(--confia-shadow);
+}
+body[data-view="new"] #confia-preparation .dynamic-rubric > h2 {
+  margin: 0 0 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--confia-border);
+  font-weight: 750;
+}
+body[data-view="new"] #confia-preparation .dynamic-rubric > p:first-of-type {
+  display: inline-block;
+  justify-self: start;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #cfe5ff;
+  border-radius: 12px;
+  background: var(--confia-blue-light);
+  color: var(--confia-blue-dark);
+  font-size: var(--confia-font-body);
+  font-weight: 700;
+}
+body[data-view="new"] #confia-preparation .dynamic-criterion {
+  padding: 22px 24px;
+  margin: 12px 0;
+  border: 1px solid var(--confia-border);
+  border-left: 4px solid #77b5f6;
+  border-radius: var(--confia-radius-md);
+  background: #f9fcff;
+}
+body[data-view="new"] #confia-preparation .dynamic-criterion label {
+  margin: 0;
+  color: var(--confia-text);
+  font-weight: 650;
+}
+body[data-view="new"] #confia-preparation .dynamic-criterion :is(input,textarea) {
+  background: white;
+  padding: 12px 14px;
+}
+body[data-view="new"] #confia-preparation .dynamic-criterion details {
+  margin-top: 4px;
+  border-top: 1px solid var(--confia-border);
+}
+body[data-view="new"] #confia-preparation .dynamic-rubric > button:last-of-type,
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel > button[type="submit"] {
+  background: linear-gradient(110deg,var(--confia-cta-start),var(--confia-cta-end));
+  border-color: var(--confia-blue-dark);
+  color: white;
+  box-shadow: var(--confia-shadow-cta);
+  padding: 13px 24px;
+  border-radius: var(--confia-radius-sm);
+  font-size: var(--confia-font-label);
+  font-weight: 700;
+  min-height: 48px;
+}
+body[data-view="new"] #confia-preparation .dynamic-rubric > button:last-of-type:disabled,
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel > button[type="submit"]:disabled {
+  box-shadow: none;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > p.tme-panel {
+  margin: 0;
+  padding: 18px 22px;
+  border: 1px solid #b8e7d0;
+  border-radius: var(--confia-radius-md);
+  background: var(--confia-green-light);
+  color: var(--confia-green-ink);
+  font-weight: 700;
+  box-shadow: none;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > p[role="status"] {
+  margin: 0;
+  color: var(--confia-muted);
+  padding: 0 6px;
+  font-size: var(--confia-font-caption);
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > button {
+  justify-self: start;
+  min-height: 44px;
+  margin: 0;
+  font-weight: 650;
+}
+
+/* 4. Recebimento da solução: ações claras e relatório destacado. */
+body[data-view="new"] #confia-preparation > .dynamic-form > div > form.dynamic-form,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel {
+  margin: 0;
+  padding: 30px 32px;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius);
+  background: var(--confia-surface);
+  box-shadow: var(--confia-shadow);
+  gap: 16px;
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel > h2,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel > h2 {
+  margin: 0 0 4px;
+  font-size: var(--confia-font-section);
+  font-weight: 750;
+  color: var(--confia-navy);
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel > button.secondary,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel > button.secondary {
+  padding: 14px 18px;
+  margin: 0;
+  border: 1px solid var(--confia-border);
+  background: #f7fbff;
+  color: var(--confia-blue-dark);
+  min-height: 52px;
+  font-size: var(--confia-font-body);
+  font-weight: 700;
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel > button.secondary[aria-pressed="true"],
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel > button.secondary[aria-pressed="true"] {
+  background: var(--confia-blue-light);
+  border-color: var(--confia-blue);
+  box-shadow: inset 0 3px 0 var(--confia-blue);
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel > div,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel > div {
+  min-width: 0;
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel textarea,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel textarea {
+  min-height: 220px;
+  padding: 16px 18px;
+  line-height: 1.65;
+  font-size: var(--confia-font-input);
+  background: #fdfefe;
+  border: 1px solid #d6e3f3;
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel label:has(input[type="checkbox"]),
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel label:has(input[type="checkbox"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel input[type="checkbox"],
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel input[type="checkbox"] {
+  width: 20px; height: 20px; min-height: 20px; flex: 0 0 20px;
+  accent-color: var(--confia-blue);
+}
+body[data-view="new"] #confia-preparation .dynamic-form.tme-panel p[role="status"],
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel p[role="status"] {
+  color: var(--confia-muted);
+  font-size: var(--confia-font-caption);
+  line-height: 1.5;
+}
+body[data-view="new"] #confia-preparation > .dynamic-form > div > section[aria-label="Resultado da correção"],
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) section[aria-label="Resultado da correção"] {
+  margin-top: 18px;
+  padding: 26px 30px;
+  background: white;
+  border-radius: var(--confia-radius);
+  border: 1px solid var(--confia-border);
+  box-shadow: var(--confia-shadow);
+}
+body[data-view="new"] #confia-preparation section[aria-label="Resultado da correção"]:empty,
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) section[aria-label="Resultado da correção"]:empty {
+  display: none;
+}
+
+/* 5. SPECIALIZED: mesma gramática visual, sem tocar no motor Lean. */
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > label {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 26px 30px;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius);
+  background: white;
+  box-shadow: var(--confia-shadow);
+  color: var(--confia-navy);
+  font-size: var(--confia-font-label);
+  font-weight: 750;
+}
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > label select {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  background: #fdfefe;
+  border: 1px solid #d6e3f3;
+  border-radius: var(--confia-radius-sm);
+  font-size: var(--confia-font-input);
+  font-weight: 450;
+}
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > .tme-panel {
+  margin: 0 0 18px;
+  padding: 28px 30px;
+  border-radius: var(--confia-radius);
+  border: 1px solid var(--confia-border);
+  background: white;
+  box-shadow: var(--confia-shadow);
+}
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > details {
+  margin-top: 22px;
+  padding: 18px 24px;
+  background: white;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius-md);
+  color: var(--confia-muted);
+}
+body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > details summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--confia-blue-dark);
+}
+
+/* 6. Responsividade e acessibilidade. */
+@media (max-width: 767px) {
+  body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading,
+  body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading {
+    padding: 24px 20px;
+  }
+  body[data-view="new"] .tme-page:has(#confia-preparation) .tme-page-heading::before,
+  body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .tme-page-heading::before {
+    left: 20px;
+  }
+  body[data-view="new"] #confia-preparation > .dynamic-form {
+    grid-template-columns: minmax(0,1fr);
+    gap: 14px;
+  }
+  body[data-view="new"] #confia-preparation > .dynamic-form > label:nth-of-type(1),
+  body[data-view="new"] #confia-preparation > .dynamic-form > label:nth-of-type(2),
+  body[data-view="new"] #confia-preparation > .dynamic-form > label:nth-of-type(3),
+  body[data-view="new"] #confia-preparation > .dynamic-form > .dynamic-rubric {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  body[data-view="new"] #confia-preparation > .dynamic-form > label,
+  body[data-view="new"] #confia-preparation > .dynamic-form > .dynamic-rubric,
+  body[data-view="new"] #confia-preparation .dynamic-form.tme-panel,
+  body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > label,
+  body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) > .tme-panel,
+  body[data-view="new"] .tme-page:has(select[aria-label="Problema preparado"]) .dynamic-form.tme-panel {
+    padding: 20px;
+  }
+  body[data-view="new"] #confia-preparation .dynamic-criterion {
+    padding: 16px;
+  }
+  body[data-view="new"] .tme-page:has(#confia-preparation) > .tme-panel {
+    padding: 22px 20px;
+  }
+  body[data-view="new"] #confia-preparation > .dynamic-form > button {
+    width: 100%;
+    justify-self: stretch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-view="new"] #confia-preparation :is(button,input,textarea,select) {
+    transition: none;
+  }
+}

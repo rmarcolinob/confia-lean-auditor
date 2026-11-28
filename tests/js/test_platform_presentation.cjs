@@ -13,6 +13,7 @@ function page({login=false,profile=null}={}) {
  const nodes=Object.fromEntries(ids.map(id=>[id,make('div')]));nodes['platform-header'].append(make('details'));
  nodes['student-home-name'].textContent='Aluno';nodes['student-institutional-context'].textContent='Escola da sessão';
  const routes=[],body=make('body'),window={ConfIAShell:{navigate:(...args)=>routes.push(args)}};
+ body.classList.contains = cls => String(body.className || '').split(/\s+/).includes(cls);
  if(profile){window.ConfIAAuthUser={display_name:'Pessoa de teste'};window.ConfIAAuthProfile=profile;}
  const ctx={window,document:{body,querySelector:s=>nodes[s.slice(1)],createElement:make},fetch:()=>{throw Error('presentation must not fetch or mutate data');}};
  vm.createContext(ctx);vm.runInContext(source('tme/home.js'),ctx);vm.runInContext(source('platform-presentation.js'),ctx);
