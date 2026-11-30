@@ -25,14 +25,21 @@
   const questionLabel = problemId => number(problemId) ? `Questão ${number(problemId)}` : problemId;
 
   async function request(path, method = "GET", body) {
-    const response = await fetch(path, {
-      method, credentials: "same-origin", cache: "no-store",
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    let response;
+    try {
+      response = await fetch(path, {
+        method, credentials: "same-origin", cache: "no-store",
+        headers: body === undefined ? {} : { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (_) {
+      throw new Error("Sem conexão com o servidor. Verifique a rede e tente de novo.");
+    }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const error = new Error(MESSAGES[data?.error_code] || data?.detail || "Não foi possível concluir a ação.");
+      // Erro do servidor (5xx): nunca mostra o texto que veio na resposta.
+      const detail = response.status >= 500 ? null : data?.detail;
+      const error = new Error(MESSAGES[data?.error_code] || detail || "Não foi possível concluir a ação. Tente novamente.");
       error.status = response.status; error.code = data?.error_code; throw error;
     }
     return data;

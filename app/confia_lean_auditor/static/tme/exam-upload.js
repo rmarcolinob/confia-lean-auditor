@@ -23,11 +23,18 @@
   async function request(path, { method = "GET", body, type } = {}) {
     const headers = body === undefined ? {} : { "Content-Type": type || "application/json" };
     const payload = body === undefined || type ? body : JSON.stringify(body);
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers, body: payload });
+    let response;
+    try {
+      response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers, body: payload });
+    } catch (_) {
+      throw new Error("Sem conexão com o servidor. Verifique a rede e tente de novo.");
+    }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
+      // Erro do servidor (5xx): nunca mostra o texto que veio na resposta.
+      const detail = response.status >= 500 ? null : data?.detail;
       const message = response.status === 401 ? "A sessão não está disponível. Acesse novamente para continuar."
-        : MESSAGES[data?.error_code] || data?.detail || "Não foi possível concluir esta etapa. Tente novamente.";
+        : MESSAGES[data?.error_code] || detail || "Não foi possível concluir esta etapa. Tente novamente.";
       const error = new Error(message); error.status = response.status; error.code = data?.error_code; throw error;
     }
     return data;

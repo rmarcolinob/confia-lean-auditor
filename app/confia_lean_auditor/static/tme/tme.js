@@ -6,19 +6,20 @@
   const Home = window.ConfiaTmeHome;
   const Workspace = window.ConfiaCorrectionWorkspace;
   const Views = window.ConfiaTmeViews;
-  const viewNames = {home:"home",queue:"cases",cases:"cases",new:"new",results:"results",exams:"exams",processing:"processing"};
+  const viewNames = {home:"home",queue:"cases",cases:"cases",new:"new",results:"results",exams:"exams",processing:"processing",review:"review"};
   const ExamUpload = window.ConfiaExamUpload;
+  const ExamReview = window.ConfiaExamReview;
   let currentURL = "", returnTo = {view:"cases",params:{}};
   function locationRoute() {
     const query = new URLSearchParams(window.location.search || "");
     if(query.get("case_id")) return {view:"workspace",caseId:query.get("case_id")};
-    const params={};for(const key of ["search","question","status","source","origin","sample","exam","page","exam_id"]) if(query.get(key))params[key]=query.get(key);
+    const params={};for(const key of ["search","question","status","source","origin","sample","exam","page","exam_id","q"]) if(query.get(key))params[key]=query.get(key);
     return {view:viewNames[query.get("view")] || "home",params};
   }
   function writeRoute(view, params={}, caseId=null, replace=false) {
     const query=new URLSearchParams();
     if(caseId) query.set("case_id",caseId);
-    else { if(view!=="home")query.set("view",view==="cases"?"queue":view);for(const key of ["search","question","status","source","origin","sample","exam","page","exam_id"])if(params[key]&&!(key==="page"&&String(params[key])==="1"))query.set(key,params[key]); }
+    else { if(view!=="home")query.set("view",view==="cases"?"queue":view);for(const key of ["search","question","status","source","origin","sample","exam","page","exam_id","q"])if(params[key]&&!(key==="page"&&String(params[key])==="1"))query.set(key,params[key]); }
     const url="/tme"+(query.toString()?`?${query}`:"");
     const changed=url!==currentURL;
     if(changed || replace)window.history?.[replace?"replaceState":"pushState"]?.({tme:true,origin:returnTo},"",url);
@@ -32,11 +33,13 @@
     if(view==="cases"||view==="exams"){
       state.filters[view]=params ? {...params} : {...(state.filters[view]||{})};
       params=state.filters[view];
-    }else params=view==="processing"&&params?.exam_id?{exam_id:params.exam_id}:{};
-    if(view==="processing"&&!params.exam_id)view="home";
+    }else params=view==="processing"&&params?.exam_id?{exam_id:params.exam_id}
+      :view==="review"&&params?.exam_id?{exam_id:params.exam_id,...(params.q?{q:params.q}:{})}
+      :view==="results"&&params?.exam_id?{exam_id:params.exam_id,...(params.fresh?{fresh:params.fresh}:{})}:{};
+    if((view==="processing"||view==="review")&&!params.exam_id)view="home";
     if(record && !writeRoute(view,params) && state.view===view && state.navigationPending)return state.navigationPending;
     window.scrollTo(0,0);document.querySelector("#main")?.scrollTo?.(0,0);
-    const pending=Promise.resolve(view==="home"?home():view==="new"?newCase():view==="processing"?processing(params.exam_id):listing(view)).catch(showError)
+    const pending=Promise.resolve(view==="home"?home():view==="new"?newCase():view==="processing"?processing(params.exam_id):view==="review"?examReview(params):view==="results"?resultsView(params):listing(view)).catch(showError)
       .finally(()=>{if(state.navigationPending===pending)state.navigationPending=null;});
     state.navigationPending=pending;return pending;
   }
@@ -68,7 +71,24 @@
     const items = await ExamUpload.pending().catch(() => []);
     if (items.length && generation === state.generation) place(ExamUpload.PendingNotice(items, id => navigate("processing", { exam_id: id })));
   }
-  async function processing(examId) {
+  // Prova completa no desenho da demonstração (exam-review.js). Sem o sinal do servidor, valem as telas antigas.
+  function reviewContext(view) {
+    state.view = view; const generation = ++state.generation;
+    return { show: (name, ...children) => { state.view = name; show(...children); }, isCurrent: () => generation === state.generation,
+      navigate, route: (name, params) => writeRoute(name, params, null, true),
+      legacyNew: () => newCase(true), legacyProcessing: id => processing(id, true) };
+  }
+  const examReviewOn = async () => Boolean(ExamReview && await ExamReview.enabled());
+  async function examReview(params) {
+    if (!await examReviewOn()) return navigate("home");
+    return ExamReview.review(reviewContext("workspace"), params.exam_id, params.q);
+  }
+  async function resultsView(params) {
+    if (!await examReviewOn()) return listing("results");
+    return ExamReview.results(reviewContext("results"), params.exam_id, Boolean(params.fresh));
+  }
+  async function processing(examId, legacy=false) {
+    if (!legacy && await examReviewOn()) return ExamReview.processing(reviewContext("processing"), examId);
     state.view = "processing"; const generation = ++state.generation;
     show(ExamUpload.Processing({ examId, page: Views.Page, navigate,
       isCurrent: () => generation === state.generation && state.view === "processing",
@@ -88,7 +108,7 @@
   const card = (title) => { const item = node("section", undefined, "card"); if (title) item.appendChild(node("h2", title)); return item; };
   const actions = (...children) => { const item = node("div", undefined, "actions"); item.append(...children); return item; };
   const field = (title, control) => { const label = node("label", title); label.appendChild(control); return label; };
-  const show = (...children) => { root.dataset.view = state.view; if (document.body) document.body.dataset.view = state.view; root.replaceChildren(...children); renderRecentCases(); };
+  const show = (...children) => { delete root.dataset.examReview; root.dataset.view = state.view; if (document.body) document.body.dataset.view = state.view; root.replaceChildren(...children); renderRecentCases(); };
   const note = (message, error = false) => { const p = node("p", message, `message${error ? " error" : ""}`); p.setAttribute("role", "status"); p.setAttribute("aria-live", "polite"); return p; };
   async function api(path, options = {}) {
     const response = await fetch(path, { cache: "no-store", credentials: "same-origin", ...options,
@@ -186,7 +206,8 @@
   }
   const cases=()=>navigate("cases");
   const showError = () => show(note("Não foi possível carregar esta etapa. Tente novamente.", true), actions(btn("Correções", () => cases().catch(showError))));
-  async function newCase() {
+  async function newCase(legacy=false) {
+    if (!legacy && await examReviewOn()) return ExamReview.newExam(reviewContext("new"));
     state.view = "new"; const generation=++state.generation;
     const box = Views.Page("Nova correção","Localize uma prova e escolha a forma de entrada da solução."); const form = node("form",undefined,"tme-new-form");
     const skeleton=Views.Loading();box.append(skeleton);show(box);
@@ -209,7 +230,7 @@
     const pdfEnabled = await pdfRequest;
     if(generation!==state.generation)return;
     box.replaceChildren(box.heading);
-    const code = node("input"); code.required = true; code.maxLength = 80; code.pattern = "[A-Za-z0-9._:/-]+"; code.autocomplete = "off"; code.placeholder = "Ex.: PROVA-2026-0001";
+    const code = node("input"); code.required = true; code.maxLength = 80; code.pattern = "[A-Za-z0-9._:\\/\\-]+"; code.autocomplete = "off"; code.placeholder = "Ex.: PROVA-2026-0001";
     const questionField = field("Questão", select);
     const pdf = node("input"); pdf.type = "file"; pdf.accept = "application/pdf,.pdf";
     const pdfField = field("PDF da prova inteira", pdf); pdfField.classList.add("exam-pdf-field"); pdfField.hidden = true;
@@ -267,6 +288,16 @@
     const c = await api(`/tme/cases/${caseId}`);
     if (generation !== state.generation) return;
     if (state.current?.case_id !== caseId) { for (const photo of state.photos) URL.revokeObjectURL(photo.url); state.photos = []; }
+    if (c.exam_id && await examReviewOn()) {
+      // Questão de uma prova em PDF: a revisão é a tela da prova, na aba desta questão.
+      const exam = await window.ConfiaExamFlow?.load(c.exam_id).catch(() => null);
+      if (generation !== state.generation) return;
+      if (exam?.source === "pdf") {
+        const done = exam.status === "FINALIZED", params = done ? {exam_id:c.exam_id} : {exam_id:c.exam_id,q:String(exam.questions.findIndex(q => q.case_id === c.case_id)+1)};
+        writeRoute(done?"results":"review",params,null,true);
+        return done ? resultsView(params) : examReview(params);
+      }
+    }
     state.current = c; state.message = ""; state.adjusting = false; state.feedback = local(c).feedback;
     await loadWorkspaceContext();
     if (generation !== state.generation) return;
