@@ -5,6 +5,11 @@ transcrito pelo GLM-OCR, o enunciado impresso é removido e sobra **só a respos
 aluno**. Opcionalmente, essa resposta segue direto para o mesmo motor do `POST /audit`
 (claims → formalização → Lean → rubrica → relatório).
 
+Duas rotas menores servem a quem já tem o próprio fluxo (o app compat do obm, que
+serve o front do TME): `POST /uploads/transcriptions` só lê a página, sem questão, e
+`POST /uploads/answer-extractions` só corta o enunciado de um texto já lido. Ver
+"Integração com o compat do obm".
+
 Não há persistência: o upload não cria `Submission`, não grava a imagem e não entra no
 fluxo de revisão/aceite 03A. O único efeito em disco é o da correção, quando chamada
 (`execute_audit` grava `artifacts/runs/<run_id>/`, comportamento já existente).
@@ -22,7 +27,7 @@ fluxo de revisão/aceite 03A. O único efeito em disco é o da correção, quand
 | `app/confia_lean_auditor/uploads/router.py` | Rotas FastAPI, leitura limitada do corpo, encadeamento com `execute_audit` |
 | `app/confia_lean_auditor/main.py` | +2 linhas: import e `app.include_router(uploads_router)` |
 | `pyproject.toml` | Extra opcional `ocr = ["pillow", "pypdfium2"]` |
-| `tests/test_upload_answers.py` | 16 testes herméticos (sem Ollama, Lean nem rede) |
+| `tests/test_upload_answers.py` | 44 testes herméticos (sem Ollama, Lean nem rede) |
 | `docs/P2_UPLOAD_GLM_OCR.md` | Este documento |
 
 Dependência entre módulos (setas = "importa"):
@@ -108,7 +113,7 @@ Entrada (`Content-Type: application/json`):
 
 | Campo | Regra |
 |---|---|
-| `problem_id` | `Identifier` do projeto; precisa estar em `core.problem_catalog.CATALOG` |
+| `problem_id` | `Identifier` do projeto; precisa estar em `core.problem_catalog.CATALOG` (ITA) ou ser uma questão do TME (`TME2026P1` a `TME2026P5`, lidas por `list_tme_problem_catalog`) |
 | `files` | 1 a 3 itens, na ordem das páginas |
 | `files[].filename` | opcional, ≤ 200 caracteres; só é ecoado na resposta |
 | `files[].data_base64` | base64 estrito; arquivo decodificado ≤ 15 MiB; PNG, JPEG ou PDF |
@@ -180,6 +185,60 @@ Mesma entrada. Saída `200`:
   do `/audit`, sem texto de exceção.
 - O motor roda no threadpool do Starlette (`run_in_threadpool`), de forma síncrona.
 
+### `POST /uploads/transcriptions`
+
+Arquivo → texto por página. Não recebe `problem_id` e não corta nada. Serve à prova
+completa em PDF: a página é lida antes de se saber de qual questão ela é.
+
+Entrada: `{"files": [{"filename": "p1.png", "data_base64": "…"}]}`, com as mesmas regras
+de `files` de `/uploads/answers` (1 a 3 arquivos, 15 MiB, PNG/JPEG/PDF pelos bytes, 3
+páginas no total). Um campo a mais, inclusive `problem_id`, é recusado (`INVALID_REQUEST`).
+
+Saída `200`:
+
+```json
+{"status": "NEEDS_REVIEW",
+ "pages": [{"page_index": 0, "source_file_index": 0, "source_filename": "p1.png",
+            "source_media_type": "image/png", "page_in_source": 0, "sha256": "…",
+            "width": 1132, "height": 1600, "latency_ms": 2939.7, "truncated": false,
+            "text": "TME² 2026 · 2ª fase — Folha de resposta\nProblema 1\n…"}],
+ "warnings": ["Texto de OCR: …"],
+ "provider": "glm_ocr", "adapter": "confia_glm_ocr_ollama", "adapter_version": "1.0.0",
+ "parameters": {"model": "glm-ocr", "prompt": "Text Recognition:", "temperature": 0,
+                "max_output_tokens": 4096, "max_side_px": 1600},
+ "created_at": "…"}
+```
+
+Erros: os mesmos de `/uploads/answers`, menos `UNKNOWN_PROBLEM`.
+
+### `POST /uploads/answer-extractions`
+
+Texto já lido + questão → resposta sem o enunciado. Não chama o OCR e não exige
+`CONFIA_GLM_OCR_URL`. As páginas são de **uma** questão, em ordem.
+
+Entrada:
+
+```json
+{"problem_id": "TME2026P1", "page_texts": ["<texto da página 1>", "<texto da página 2>"]}
+```
+
+| Campo | Regra |
+|---|---|
+| `problem_id` | Mesma regra de `/uploads/answers` |
+| `page_texts` | 1 a 3 itens (uma questão tem até 3 páginas); cada um com até 12 000 caracteres; item vazio é aceito |
+
+Corpo de até 512 KiB. Saída `200`: `problem_id`, `status`, `answer_text`,
+`statement_found`, `statement_match`, `pages` (um `{page_index, answer_text}` por página
+enviada, na ordem), `removed` e `warnings`, com o mesmo significado de `/uploads/answers`.
+
+Os limites são o tamanho de uma questão real de propósito. A busca do enunciado custa
+CPU na proporção do texto e fica lenta quando o enunciado **não** está nele: cerca de
+3 s para 2 000 caracteres e 80 s para 16 000, com o enunciado mais longo do TME (medido
+com a máquina ocupada por outros testes; o pior caso é um texto feito das palavras do
+próprio enunciado). Com o
+enunciado presente, o corte leva menos de 0,3 s. Só 2 cortes rodam ao mesmo tempo; um
+pedido que espera mais de 10 s por vaga recebe 503 `EXTRACTION_BUSY`.
+
 ### Erros (`/uploads/answers` e etapa de OCR do `/uploads/audits`)
 
 Formato: `{"detail": "<CÓDIGO>"}`. O corpo da requisição nunca é ecoado, porque contém a
@@ -200,6 +259,7 @@ imagem do aluno.
 | 503 | `PROVIDER_NOT_CONFIGURED` | `CONFIA_GLM_OCR_URL` vazia |
 | 503 | `OCR_DEPENDENCIES_MISSING` | Pillow ou pypdfium2 não instalados |
 | 503 | `PROVIDER_BUSY` | Os 4 slots de provedor do processo estão ocupados |
+| 503 | `EXTRACTION_BUSY` | Só em `/uploads/answer-extractions`: os 2 cortes simultâneos estão ocupados há mais de 10 s |
 | 504 | `PROVIDER_TIMEOUT` | Prazo total excedido |
 
 Ordem de validação: questão → configuração → base64 → arquivos → OCR. Um
@@ -338,6 +398,11 @@ pytest tests/test_upload_answers.py
 | `test_audit_route_skips_engine_when_answer_is_empty` | Resposta vazia não chama o motor |
 | `test_glm_client_calls_ollama_with_official_prompt` | Corpo da requisição ao Ollama |
 | `test_glm_client_flags_truncation_and_hides_http_errors` | `truncated` e erro HTTP sem vazar o corpo |
+| `test_tme_question_is_accepted_and_its_statement_is_removed` | Questão do TME aceita; o enunciado vem de `statement_blocks` e sai do texto |
+| `test_unknown_tme_question_is_rejected_before_ocr`, `test_broken_tme_catalog_is_unknown_problem_not_a_500` | Id fora do TME e catálogo quebrado respondem 422, sem OCR e sem 500 |
+| `test_transcriptions_*`, `test_invalid_transcription_requests_are_rejected_before_ocr` | `/uploads/transcriptions`: texto por página sem corte, página truncada sinalizada, entrada inválida recusada antes do OCR, 503 sem configuração |
+| `test_answer_extraction_*`, `test_invalid_answer_extraction_requests_are_422` | `/uploads/answer-extractions`: corte sem OCR, uma saída por página, limites (4 páginas, 12 001 caracteres, corpo de 600 KiB), 503 com as vagas ocupadas |
+| `test_new_routes_require_a_session_when_auth_is_on` | Com autenticação ligada, as duas rotas novas respondem 401 sem sessão |
 
 A suíte completa do projeto tinha 91 falhas antes desta mudança, todas por falta de
 `lake` (Lean) e `node` no ambiente; continua com as mesmas 91.
@@ -352,6 +417,45 @@ A suíte completa do projeto tinha 91 falhas antes desta mudança, todas por fal
 
 A segunda página é sintética (texto em fonte cursiva), não manuscrito real.
 
+## Execução real verificada (Linux, RTX 4060 de 8 GB, Ollama 0.40.16 local)
+
+| Entrada | Resultado |
+|---|---|
+| Prova fictícia do TME, 9 páginas de 1132×1600 (`scripts/bench_glm_ocr.py`, 3 rodadas por página) | De 2,5 a 6,4 s por página, conforme a carga da máquina; de 97 a 155 tokens/s; 27 s na prova inteira pelo compat; modelo 100% na GPU, 3,9 GB de VRAM. Sem GPU (i9-13900HX): de 62 a 79 s por página. A primeira chamada depois de subir o Ollama leva cerca de 30 s a mais, para carregar o modelo |
+| Folha com o enunciado do `TME2026P1` impresso e a resolução manuscrita, mais a folha de continuação, em `/uploads/answers` | 6,3 s; `statement_match = 0.993`; topo da folha e enunciado em `removed`; resposta lida sem erro |
+| As 8 páginas da prova de demonstração pelo compat do obm | Todas lidas e separadas nas 5 questões. Uma leitura errada: `3⁶⁷⁴` saiu `3⁶⁷`, sem aviso |
+
+A folha com enunciado é uma montagem (enunciado em fonte impressa sobre o manuscrito
+da demonstração), não um scan real.
+
+## Integração com o compat do obm
+
+O front do TME é servido pelo app compat do obm-auditor, que tem os próprios fluxos
+(foto por questão e prova completa em PDF) e persistência. Ele usa este serviço como
+provedor de OCR, por HTTP:
+
+```
+compat do obm (OCR_PROVIDER=ocr_service, OCR_SERVICE_URL=http://127.0.0.1:8200)
+   ├─ leitura de cada página ──► POST /uploads/transcriptions
+   └─ corte por questão ───────► POST /uploads/answer-extractions
+```
+
+- Foto por questão: lê cada página, depois corta o enunciado com o `problem_id` do caso.
+- Prova em PDF: lê cada página, separa as questões pelo cabeçalho "Problema N", depois
+  corta o enunciado de cada questão.
+- Se o corte falha ou devolve resposta vazia, o compat guarda o texto inteiro com um aviso.
+
+Subida local do serviço para o compat (sem sessão, só em `127.0.0.1`):
+
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_KEEP_ALIVE=24h ollama serve &
+CONFIA_AUTH_ENABLED=0 CONFIA_GLM_OCR_URL=http://127.0.0.1:11434 \
+  uvicorn confia_lean_auditor.main:app --host 127.0.0.1 --port 8200
+```
+
+`CONFIA_AUTH_ENABLED=0` é recusado em produção. Com a autenticação ligada, o compat
+precisaria de uma sessão do confia, o que ainda não existe.
+
 ## Limitações e próximos passos
 
 - **Chamada síncrona e longa.** 40 a 80 s por página, até ~4 min com 3 páginas. Atrás de
@@ -362,8 +466,13 @@ A segunda página é sintética (texto em fonte cursiva), não manuscrito real.
   isso, o upload precisaria virar uma `Submission` com `source: "upload"`, o que muda
   contratos de `submissions.schemas` e seus testes.
 - **Uma questão por envio.** Texto de outra questão depois da resposta entra em `answer_text`.
-- **Só questões cadastradas.** O corte depende de `problems/<id>/problem.json`. Itens
-  a/b/c, como na OBMEP, precisariam de âncoras por item.
+- **Só questões cadastradas.** O corte depende de `problems/<id>/problem.json` (ITA e
+  TME² 2026). No TME, o enunciado inclui os itens (a), (b), (c), (d) e sai inteiro.
+- **Texto impresso fora do enunciado fica.** O rodapé da folha ("Página 1 de 8") e o
+  topo das folhas de continuação seguem no `answer_text`.
+- **`CONTENT_BEFORE_STATEMENT` dispara com o topo da folha.** Um código como
+  `PROVA-2026-0427` casa com a regra "dígito seguido de `-`".
+- **Corte lento sem enunciado.** Ver os tempos em `/uploads/answer-extractions`.
 - **Correção sem conferência em `/uploads/audits`.** O GLM-OCR já leu `2⁵ = 32` como
   `2³ = 32` e `z = y + 21` como `z = y + 27` sem sinal de dúvida.
 - **Extratores de claims por regras.** Uma resolução com notação diferente da esperada

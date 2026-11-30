@@ -203,3 +203,183 @@ def test_glm_client_flags_truncation_and_hides_http_errors():
     with pytest.raises(GlmOcrError) as info:
         failing.transcribe(b"x")
     assert str(info.value) == "http_5xx"
+
+
+# --- TME questions, raw transcription and statement removal over text (whole-exam flow) ---
+
+TME_PROBLEM = "TME2026P1"
+
+
+def tme_statement():
+    return service.problem_statement(TME_PROBLEM)
+
+
+def tme_page(*answer_lines):
+    # A TME answer sheet as the OCR returns it: header, printed statement, then the handwriting.
+    return "\n".join(["TME² 2026 · 2ª fase — Folha de resposta", "Problema 1",
+                      *tme_statement().replace("\\(", "$").replace("\\)", "$").splitlines(), *answer_lines])
+
+
+def test_tme_question_is_accepted_and_its_statement_is_removed(client, fake_glm):
+    fake_glm(tme_page("(a) 731 - 137 = 594", "(d) 3 · 10 = 30 números"))
+    response = client.post("/uploads/answers", json=body(png_bytes(), problem_id=TME_PROBLEM))
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["statement_found"] is True and data["statement_match"] >= 0.95
+    assert data["answer_text"] == "(a) 731 - 137 = 594\n(d) 3 · 10 = 30 números"
+    assert [block["kind"] for block in data["removed"]] == ["before_statement", "statement"]
+    assert "Uma máquina recebe" in data["removed"][1]["text"]
+
+
+def test_tme_statement_keeps_every_item_of_the_question():
+    statement = tme_statement()
+    assert all(marker in statement for marker in ("(a)", "(b)", "(c)", "(d)"))
+
+
+@pytest.mark.parametrize("problem_id", ["TME2026P9", "TME2026P1x", "tme2026p1"])
+def test_unknown_tme_question_is_rejected_before_ocr(client, fake_glm, problem_id):
+    fake = fake_glm(OCR_PAGE)
+    response = client.post("/uploads/answers", json=body(png_bytes(), problem_id=problem_id))
+    assert response.status_code == 422 and response.json()["detail"] == "UNKNOWN_PROBLEM"
+    assert fake.calls == []
+
+
+def test_broken_tme_catalog_is_unknown_problem_not_a_500(client, fake_glm, monkeypatch):
+    def broken(_root):
+        raise service.ProblemCatalogError("TME content and auditor registries must match exactly")
+    monkeypatch.setattr(service, "list_tme_problem_catalog", broken)
+    fake = fake_glm(OCR_PAGE)
+    response = client.post("/uploads/answers", json=body(png_bytes(), problem_id=TME_PROBLEM))
+    assert response.status_code == 422 and response.json()["detail"] == "UNKNOWN_PROBLEM"
+    assert fake.calls == []
+
+
+def files_only(*files):
+    return {"files": body(*files)["files"]}
+
+
+def test_transcriptions_return_page_text_without_a_question(client, fake_glm):
+    fake = fake_glm("Problema 1\n(a) 594", "Problema 2\n(a) pares")
+    response = client.post("/uploads/transcriptions", json=files_only(pdf_bytes(2)))
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert [page["text"] for page in data["pages"]] == ["Problema 1\n(a) 594", "Problema 2\n(a) pares"]
+    assert [(p["page_index"], p["page_in_source"], p["source_media_type"]) for p in data["pages"]] == [
+        (0, 0, "application/pdf"), (1, 1, "application/pdf")]
+    assert data["status"] == "NEEDS_REVIEW" and data["parameters"]["model"] == "glm-ocr"
+    assert response.headers["cache-control"] == "no-store"
+    assert len(fake.calls) == 2 and all(png.startswith(b"\x89PNG") for png in fake.calls)
+    # Nothing is cut here: there is no statement to look for.
+    assert "answer_text" not in data and "removed" not in data
+
+
+def test_transcriptions_flag_a_truncated_page(client, monkeypatch):
+    class Truncating(FakeGlm):
+        def transcribe(self, png, deadline=None):
+            return GlmOcrPage(text="1 1 1 1", latency_ms=5.0, output_tokens=4096, truncated=True)
+    monkeypatch.setattr(service, "GlmOcrClient", lambda: Truncating([]))
+    data = client.post("/uploads/transcriptions", json=files_only(png_bytes())).json()
+    assert data["pages"][0]["truncated"] is True
+    assert any(warning.startswith("OCR_TRUNCATED") for warning in data["warnings"])
+
+
+@pytest.mark.parametrize("payload, status, detail", [
+    (lambda: files_only(b"GIF89a....."), 415, "UNSUPPORTED_MEDIA_TYPE"),
+    (lambda: files_only(pdf_bytes(4)), 422, "INVALID_UPLOAD:too_many_pages"),
+    (lambda: {"files": [{"data_base64": "%%%"}]}, 422, "INVALID_BASE64"),
+    (lambda: {"files": []}, 422, "INVALID_REQUEST"),
+    (lambda: {}, 422, "INVALID_REQUEST"),
+    # A question is not part of this route: extra fields are refused, never ignored.
+    (lambda: {**files_only(png_bytes()), "problem_id": PROBLEM}, 422, "INVALID_REQUEST"),
+])
+def test_invalid_transcription_requests_are_rejected_before_ocr(client, fake_glm, payload, status, detail):
+    fake = fake_glm(OCR_PAGE)
+    response = client.post("/uploads/transcriptions", json=payload())
+    assert response.status_code == status and response.json()["detail"] == detail
+    assert fake.calls == []
+
+
+def test_transcriptions_without_configuration_are_503(client, monkeypatch):
+    monkeypatch.delenv("CONFIA_GLM_OCR_URL", raising=False)
+    response = client.post("/uploads/transcriptions", json=files_only(png_bytes()))
+    assert response.status_code == 503 and response.json()["detail"] == "PROVIDER_NOT_CONFIGURED"
+
+
+def test_answer_extraction_cuts_the_statement_without_any_ocr(client, monkeypatch):
+    # No OCR configuration and no OCR client: this route only reads text.
+    monkeypatch.delenv("CONFIA_GLM_OCR_URL", raising=False)
+    monkeypatch.setattr(service, "GlmOcrClient", lambda: pytest.fail("OCR must not be called"))
+    payload = {"problem_id": TME_PROBLEM, "page_texts": [tme_page("(a) 731 - 137 = 594"), "(d) 30 números", ""]}
+    response = client.post("/uploads/answer-extractions", json=payload)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["statement_found"] is True
+    # One entry per page sent, in order, including the empty one.
+    assert [(p["page_index"], p["answer_text"]) for p in data["pages"]] == [
+        (0, "(a) 731 - 137 = 594"), (1, "(d) 30 números"), (2, "")]
+    assert data["answer_text"] == "(a) 731 - 137 = 594\n\n(d) 30 números"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_answer_extraction_without_the_statement_returns_everything(client):
+    payload = {"problem_id": TME_PROBLEM, "page_texts": ["(a) 731 - 137 = 594\n(b) 99(a - c)"]}
+    data = client.post("/uploads/answer-extractions", json=payload).json()
+    assert data["statement_found"] is False
+    assert data["pages"][0]["answer_text"] == "(a) 731 - 137 = 594\n(b) 99(a - c)"
+    assert any(warning.startswith("STATEMENT_NOT_FOUND") for warning in data["warnings"])
+
+
+@pytest.mark.parametrize("payload, detail", [
+    ({"problem_id": "NAO_EXISTE", "page_texts": ["x"]}, "UNKNOWN_PROBLEM"),
+    ({"problem_id": TME_PROBLEM, "page_texts": []}, "INVALID_REQUEST"),
+    ({"problem_id": TME_PROBLEM, "page_texts": ["x"] * 4}, "INVALID_REQUEST"),  # one question: 3 pages
+    ({"problem_id": TME_PROBLEM, "page_texts": ["x" * 12_001]}, "INVALID_REQUEST"),
+    ({"problem_id": TME_PROBLEM, "page_texts": [7]}, "INVALID_REQUEST"),
+    ({"problem_id": TME_PROBLEM, "page_texts": ["x"], "files": []}, "INVALID_REQUEST"),
+    ({"page_texts": ["x"]}, "INVALID_REQUEST"),
+])
+def test_invalid_answer_extraction_requests_are_422(client, payload, detail):
+    response = client.post("/uploads/answer-extractions", json=payload)
+    assert response.status_code == 422 and response.json()["detail"] == detail
+    # The body is never echoed back.
+    assert "page_texts" not in response.text
+
+
+def test_answer_extraction_body_above_the_limit_is_413(client):
+    huge = json.dumps({"problem_id": TME_PROBLEM, "page_texts": ["x" * (600 * 1024)]})
+    response = client.post("/uploads/answer-extractions", content=huge, headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+
+
+def test_new_routes_require_a_session_when_auth_is_on(monkeypatch):
+    monkeypatch.setenv("CONFIA_AUTH_ENABLED", "1")
+    monkeypatch.setenv("CONFIA_COOKIE_SECURE", "0")
+    anonymous = TestClient(app, base_url="http://testserver")
+    origin = {"Origin": "http://testserver"}
+    assert anonymous.post("/uploads/transcriptions", json=files_only(png_bytes()), headers=origin).status_code == 401
+    assert anonymous.post("/uploads/answer-extractions", headers=origin,
+                          json={"problem_id": TME_PROBLEM, "page_texts": ["x"]}).status_code == 401
+
+
+def test_answer_extraction_accepts_the_largest_real_question(client):
+    # Boundary: 3 pages of 12,000 characters are accepted (and fast: the statement is there).
+    filler = ("(a) 731 - 137 = 594\n" * 600)[:12_000 - len(tme_page()) - 1]
+    payload = {"problem_id": TME_PROBLEM, "page_texts": [tme_page() + "\n" + filler, "x" * 12_000, "y" * 12_000]}
+    response = client.post("/uploads/answer-extractions", json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["statement_found"] is True
+
+
+def test_answer_extraction_is_503_when_every_slot_is_busy(client, monkeypatch):
+    monkeypatch.setattr(service, "EXTRACTION_WAIT_SECONDS", 0.05)
+    held = [service.EXTRACTION_SLOTS.acquire(blocking=False) for _ in range(2)]
+    try:
+        assert all(held)
+        response = client.post("/uploads/answer-extractions", json={"problem_id": TME_PROBLEM, "page_texts": ["x"]})
+        assert response.status_code == 503 and response.json()["detail"] == "EXTRACTION_BUSY"
+    finally:
+        for _ in held:
+            service.EXTRACTION_SLOTS.release()
+    # The slots come back: the next request works.
+    assert client.post("/uploads/answer-extractions",
+                       json={"problem_id": TME_PROBLEM, "page_texts": ["x"]}).status_code == 200

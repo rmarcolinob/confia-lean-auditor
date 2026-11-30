@@ -10,8 +10,13 @@ from confia_lean_auditor.auth.dependencies import require_any_role
 from confia_lean_auditor.auth.models import Role
 from confia_lean_auditor.core.schemas import AuditRequest
 from confia_lean_auditor.recognition.glm_ocr import configured_base_url
-from confia_lean_auditor.uploads.schemas import MAX_REQUEST_BYTES, UploadAnswersRequest, UploadAnswersResponse
-from confia_lean_auditor.uploads.service import UploadError, recognize_upload
+from confia_lean_auditor.uploads.schemas import (
+    MAX_EXTRACTION_REQUEST_BYTES, MAX_REQUEST_BYTES, AnswerExtractionRequest, AnswerExtractionResponse,
+    UploadAnswersRequest, UploadAnswersResponse, UploadTranscriptionsRequest, UploadTranscriptionsResponse,
+)
+from confia_lean_auditor.uploads.service import (
+    UploadError, extract_from_text, recognize_upload, transcribe_upload,
+)
 
 router = APIRouter(prefix="/uploads", tags=["upload OCR"])
 any_user = require_any_role(Role.STUDENT, Role.TEACHER)
@@ -31,6 +36,23 @@ async def upload_answers(request: Request, response: Response, _user=Depends(any
     return ocr
 
 
+@router.post("/transcriptions", response_model=UploadTranscriptionsResponse)
+async def upload_transcriptions(request: Request, response: Response, _user=Depends(any_user)):
+    """File -> page text, with no question and no statement removal."""
+    result = await _run(UploadTranscriptionsRequest, transcribe_upload, await _read_json_body(request))
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.post("/answer-extractions", response_model=AnswerExtractionResponse)
+async def answer_extractions(request: Request, response: Response, _user=Depends(any_user)):
+    """Transcribed text + question -> answer without the printed statement. No OCR call."""
+    raw = await _read_json_body(request, MAX_EXTRACTION_REQUEST_BYTES)
+    result = await _run(AnswerExtractionRequest, extract_from_text, raw)
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
 @router.post("/audits")
 async def upload_and_audit(request: Request, response: Response, _user=Depends(any_user)):
     ocr = await _recognize(request)
@@ -47,23 +69,26 @@ async def upload_and_audit(request: Request, response: Response, _user=Depends(a
 
 
 async def _recognize(request: Request) -> UploadAnswersResponse:
-    raw = await _read_json_body(request)
+    return await _run(UploadAnswersRequest, recognize_upload, await _read_json_body(request))
+
+
+async def _run(model, operation, raw: bytes):
     try:
-        return await run_in_threadpool(_parse_and_recognize, raw)
+        return await run_in_threadpool(_parse_and_call, model, operation, raw)
     except UploadError as exc:
         raise HTTPException(exc.status, exc.code) from None
 
 
-def _parse_and_recognize(raw: bytes) -> UploadAnswersResponse:
+def _parse_and_call(model, operation, raw: bytes):
     try:
-        upload = UploadAnswersRequest.model_validate_json(raw)
+        parsed = model.model_validate_json(raw)
     except ValidationError:
-        # Never echo the body: it carries the student's image.
+        # Never echo the body: it carries the student's image or text.
         raise UploadError("INVALID_REQUEST", 422) from None
-    return recognize_upload(upload)
+    return operation(parsed)
 
 
-async def _read_json_body(request: Request) -> bytes:
+async def _read_json_body(request: Request, limit: int = MAX_REQUEST_BYTES) -> bytes:
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Use application/json.")
     length = request.headers.get("content-length")
@@ -72,11 +97,11 @@ async def _read_json_body(request: Request) -> bytes:
             length = int(length)
         except ValueError:
             raise HTTPException(400, "Content-Length inválido.") from None
-        if length < 0 or length > MAX_REQUEST_BYTES:
+        if length < 0 or length > limit:
             raise HTTPException(413, "Payload acima do limite permitido.")
     raw = bytearray()
     async for chunk in request.stream():
-        if len(raw) + len(chunk) > MAX_REQUEST_BYTES:
+        if len(raw) + len(chunk) > limit:
             raise HTTPException(413, "Payload acima do limite permitido.")
         raw.extend(chunk)
     return bytes(raw)
