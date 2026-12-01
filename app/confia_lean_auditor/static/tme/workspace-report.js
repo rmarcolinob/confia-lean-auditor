@@ -47,15 +47,38 @@
     const rules={}; const index=r=>{rules[r.id]=r;(r.children||[]).forEach(index);};data.pauta.items.forEach(index);
     const records=Object.fromEntries(data.bridge.auditor.records.map(r=>[r.record_id,r]));
     const title=id=>definitions[id] && definitions[id]!==id ? definitions[id].replace("avaliada upstream", "disponível") : p5Labels[id.split(".").at(-1)] || "Etapa do raciocínio";
-    const summary=n("section",null,"review-outcome");summary.setAttribute("aria-label","Resultado sugerido");
-    summary.append(n("span","Sugestão ConfIA","quiet-label"),n("p",data.score==null?"Pontuação não determinada":`${fmt(data.score)} / ${fmt(data.max_score)}`,"review-score"),n("p",a.needs_review?"Sugestão provisória — revisão necessária":"Análise concluída","review-verdict"));
-    summary.append(n("p","A nota final é uma decisão do avaliador."));report.append(summary);
+    const scoped=options.tmeItemScope
+      ?a.items.find(item=>item.item_id===options.tmeItemScope):null;
+    const pending=a.items.some(item=>item.status!=="decided");
+    const totalKnown=!pending&&data.score!=null;
+    const itemKnown=scoped?.status==="decided"&&scoped.points_awarded!=null;
+    const shown=scoped
+      ?itemKnown?`${fmt(scoped.points_awarded)} / ${fmt(scoped.max_points)}`
+        :"Pontuação do item não determinada"
+      :totalKnown?`${fmt(data.score)} / ${fmt(data.max_score)}`
+        :"Pontuação total não determinada";
+    const summary=n("section",null,"review-outcome");
+    summary.setAttribute("aria-label","Resultado sugerido");
+    summary.append(
+      n("span",scoped?`Sugestão ConfIA · Item (${scoped.item_id})`:"Sugestão ConfIA","quiet-label"),
+      n("p",shown,"review-score"),
+      n("p",a.needs_review?"Sugestão provisória — revisão necessária":"Análise concluída","review-verdict")
+    );
+    if(scoped)summary.append(n("p",
+      `Escopo informado pelo professor: item (${scoped.item_id}). Total da questão (${fmt(data.max_score)} pontos): ${totalKnown?fmt(data.score):"não determinado"}.`));
+    else if(pending)summary.append(n("p",
+      "Há itens pendentes. Os pontos retidos não constituem nota final."));
+    summary.append(n("p","A nota final é uma decisão do avaliador."));
+    report.append(summary);
     for(const warning of data.input_warnings||[]) report.append(n("p",warning,"formal-warning"));
     const showDecision=(decision,container,top=false)=>{
       const row=n("details",null,"audit-criterion");row.open=top;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
       const label=top?`Item (${decision.item_id})`:rules[decision.item_id]?.description || "Etapa da correção";
-      row.append(n("summary",`${label} — ${fmt(decision.points_awarded)} / ${fmt(decision.max_points)}`));
+      const points=decision.status==="decided"&&decision.points_awarded!=null
+        ?`${fmt(decision.points_awarded)} / ${fmt(decision.max_points)}`
+        :`Intervalo ${fmt(decision.known_points)}–${fmt(decision.possible_points)} / ${fmt(decision.max_points)} · pendente`;
+      row.append(n("summary",`${label} — ${points}`));
       if(decision.needs_review)row.append(n("p",`Revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`));
       if(decision.carry_forward_applied)row.append(n("p","Crédito pela continuidade coerente do raciocínio anterior."));
       const seen=new Set();
@@ -86,7 +109,17 @@
       children.forEach(child=>showDecision(child,row));container.append(row);
     };
     const criteria=n("section",null,"dense-criteria");criteria.append(n("h3","Critérios da pauta"));
-    a.items.forEach(item=>showDecision(item,criteria,true));report.append(criteria);
+    if(scoped){
+      showDecision(scoped,criteria,true);
+      const others=a.items.filter(item=>item.item_id!==scoped.item_id);
+      if(others.length){
+        const more=n("details");
+        more.append(n("summary",`Outros itens da pauta (${others.length})`));
+        others.forEach(item=>showDecision(item,more,false));
+        criteria.append(more);
+      }
+    }else a.items.forEach(item=>showDecision(item,criteria,true));
+    report.append(criteria);
     if(root.ConfIAReport?.presentation)report.append(root.ConfIAReport.presentation.renderTechnicalDetails(options.auditRun||data));
     host.replaceChildren(report);
   }

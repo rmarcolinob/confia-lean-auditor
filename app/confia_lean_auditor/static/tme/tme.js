@@ -342,7 +342,14 @@
     const select = node("select"); select.required = true;
     const placeholder = node("option", "Selecione uma questão"); placeholder.value = ""; select.appendChild(placeholder);
     try {
-      const entries = (await api("/tme/problems")).map(problemPresentation)
+      const [catalog,presentations] = await Promise.all([
+        api("/tme/problems"),
+        api("/static/problem-presentations/registry.json").catch(()=>[])
+      ]);
+      if(generation!==state.generation)return;
+      state.problems=catalog;
+      state.presentations=Array.isArray(presentations)?presentations:[];
+      const entries = catalog.map(problemPresentation)
         .sort((a,b) => a.group.localeCompare(b.group,"pt-BR",{numeric:true}) || a.number-b.number);
       const groups = new Map();
       for (const p of entries) {
@@ -358,13 +365,21 @@
     box.replaceChildren(box.heading);
     select.setAttribute("aria-label","Problema preparado");
     box.append(field("Problema preparado",select));
-    const statement=node("div",undefined,"tme-panel"),intake=node("div");box.append(statement,intake);
+    const statement=node("div",undefined,"tme-problem-preview"),intake=node("div");statement.hidden=true;box.append(statement,intake);
     select.addEventListener("change",async()=>{
-      preparation?.cancel();intake.replaceChildren();statement.replaceChildren();
+      preparation?.cancel();intake.replaceChildren();statement.replaceChildren();statement.hidden=!select.value;
       if(!select.value)return;
       const selected=state.problems?.find(p=>(p.problem_id||p.id)===select.value);
-      if(selected){const rendered=Workspace.ProblemStatement(selected,{statementOpen:true},state.presentations);statement.append(rendered);rendered.updateStatementLayout();}
-      preparation=window.ConfIATeacherDirect.create({host:intake,problemId:select.value,setBusy:value=>{state.busy=value;},onOpen:id=>openCase(id)});
+      if(!selected){
+        statement.append(note("Enunciado indisponível. Selecione novamente a questão.",true));
+        return;
+      }
+      const rendered=Workspace.ProblemStatement(
+        selected,{statementOpen:true},state.presentations
+      );
+      statement.append(rendered);
+      rendered.updateStatementLayout();
+      preparation=window.ConfIATeacherDirect.create({host:intake,problemId:select.value,setBusy:value=>{state.busy=value;},onOpen:id=>openCase(id).catch(showError)});
     });
     const advanced=node('details');advanced.append(node('summary','Outras entradas existentes'));
     advanced.append(btn('Foto / scan ou escrita digital',()=>newLegacyCase(),'secondary'));
@@ -796,7 +811,18 @@
         for(const old of previous){const entry=node("details"),content=node("div");entry.append(node("summary",`Análise anterior · versão ${old.revision_number} · ${scoreText(old.suggested_score,old.max_score)} · ${old.status==="FAILED"?"Falha técnica":old.review_required?"Revisar":"Concluída"}${old.completed_at?` · ${new Date(old.completed_at).toLocaleString("pt-BR")}`:""}`));window.ConfiaWorkspaceReport.renderQuestion(old,content,{onOriginal,historical:true});entry.append(content);history.append(entry);}analysisBody.append(history);}
     } else if (run) {
       if (run.stale) analysisBody.appendChild(note("Análise de uma revisão anterior. Analise a revisão atual antes de vincular a decisão."));
-      if (run.result) { const report = node("div"); window.ConfIAReport.render(run.result, report, { context: "evaluator", auditRun: run, workspace: true, uiState: saved, independentReview:saved.independentReviews?.[run.audit_run_id]?.[0], reviewError:saved.reviewError, reviewBusy:state.busy, onIndependentReview:()=>reviewDynamic(c,run), reconciliation:saved.reconciliation, dynamicPolicy:saved.dynamicPolicy, reconciliationError:saved.reconciliationError, onReconcile:profile=>reconcileDynamic(c,run,profile) }); analysisBody.appendChild(report); }
+      if (run.result) {
+        const report=node("div");
+        const revision=saved.history?.revisions?.at(-1);
+        const segments=(revision?.segments||[]).filter(s=>s.text||s.latex);
+        const sameVersion=!run.stale &&
+          run.result.schema_version==="tme-audit-result.v1" &&
+          run.result.accepted_transcription_revision_id===
+            `${saved.history?.transcription?.transcription_id}:${revision?.revision_number}`;
+        const itemScope=sameVersion&&segments.length&&segments.every(s=>
+          s.tme_item_id&&s.tme_item_id===segments[0].tme_item_id)
+          ?segments[0].tme_item_id:null;
+        window.ConfIAReport.render(run.result, report, { context: "evaluator", auditRun: run, workspace: true, tmeItemScope:itemScope, uiState: saved, independentReview:saved.independentReviews?.[run.audit_run_id]?.[0], reviewError:saved.reviewError, reviewBusy:state.busy, onIndependentReview:()=>reviewDynamic(c,run), reconciliation:saved.reconciliation, dynamicPolicy:saved.dynamicPolicy, reconciliationError:saved.reconciliationError, onReconcile:profile=>reconcileDynamic(c,run,profile) }); analysisBody.appendChild(report); }
       else analysisBody.appendChild(note("Não foi possível concluir a análise. A decisão humana permanece disponível."));
     } else if (!saved.processing) analysisBody.appendChild(note((c.exam_submission_id || c.source_mode==="TEXT") ? "Aguardando análise. Nenhuma pontuação foi calculada para esta leitura." : "Reconheça a solução e analise para consultar critérios, evidências e verificações."));
     if(c.exam_submission_id && saved.examReview.reanalysis_required)analysisBody.prepend(note("Leitura alterada — reanálise necessária. A leitura foi corrigida. Reanalise esta questão para atualizar a sugestão. Análises anteriores permanecem no histórico."));

@@ -23,6 +23,7 @@ class DirectSolution(SubmissionModel):
     external_candidate_ref: str = Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9._:/-]+$')
     solution: str = Field(min_length=1, max_length=20000)
     original: Optional[OriginalUpload] = None
+    tme_item_id: Optional[Literal['a', 'b', 'c', 'd']] = None
     allow_preparation_review: bool = False
     policy_profile: Literal['FORMATIVE_LIST', 'SCHOOL_EXAM'] = 'SCHOOL_EXAM'
 
@@ -38,6 +39,15 @@ def receive(body, user):
     if body.problem_id.startswith('dyn_'):
         from confia_lean_auditor.dynamic.grading_context import resolve, evaluator_actor
         context = guarded(resolve, body.problem_id, evaluator_actor(user), body.allow_preparation_review)[0]
+    if body.tme_item_id is not None:
+        from .accepted_audit import PUBLIC_PROBLEMS, pauta_for
+        if (body.problem_id not in PUBLIC_PROBLEMS
+                or body.tme_item_id not in {
+                    item.id for item in pauta_for(body.problem_id).items
+                }):
+            raise HTTPException(
+                422, 'O item informado não pertence à pauta do problema.'
+            )
     original = None
     if body.original:
         try:
@@ -49,9 +59,16 @@ def receive(body, user):
         external_candidate_ref=body.external_candidate_ref, source_mode='TEXT'), user, dynamic_context=context)
     receipt = guarded(receive_text, store(), case, user, body.solution, direct=True, original=original)
     case = guarded(case_store().bind, case.case_id, receipt.submission_id, user)
-    guarded(store().create_transcription, receipt.submission_id, CreateTranscriptionRequest(
-        reviewer_reference=user.user_id, segments=[dict(segment_id='text:0', page_index=0,
-        order=0, kind='text', text=body.solution)]))
+    segment = dict(
+        segment_id='text:0', page_index=0, order=0,
+        kind='text', text=body.solution
+    )
+    if body.tme_item_id is not None:
+        segment['tme_item_id'] = body.tme_item_id
+    guarded(store().create_transcription, receipt.submission_id,
+        CreateTranscriptionRequest(
+            reviewer_reference=user.user_id, segments=[segment]
+        ))
     if context:
         from confia_lean_auditor.dynamic.reconciliation_service import configure_activity
         guarded(configure_activity, case, body.policy_profile)

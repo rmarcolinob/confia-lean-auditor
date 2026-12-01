@@ -21,13 +21,43 @@
     const uploads=n('div');uploads.append(field('Tirar foto',camera),field('Fazer upload · PDF, JPG, PNG ou WebP',file),preview);
     const submit=n('button','Corrigir solução');submit.type='submit';submit.className='tme-button';
     digital.append(n('p','Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.'),field('Solução já digital',solution),field('Confirmo que este texto corresponde à solução a corrigir',check));
-    form.append(n('h2','Solução do aluno'),photoButton,textButton,uploads,digital,status,submit);host.append(form,result);
+    const isTmeScope=!dynamic&&/^TME2026P1$/.test(typeof problemId==='function'?problemId():problemId);
+    const itemSelect=isTmeScope?n('select'):null;
+    if(itemSelect){
+      itemSelect.setAttribute('aria-label','Item da resolução TME');
+      for(const [value,label] of [
+        ['','Selecione o item da resposta'],
+        ['a','Item (a)'],
+        ['b','Item (b)'],
+        ['c','Item (c)'],
+        ['d','Item (d)'],
+        ['complete','Resolução completa — identificar [a], [b], [c], [d]']
+      ]){
+        const option=n('option',label);
+        option.value=value;
+        itemSelect.append(option);
+      }
+      itemSelect.addEventListener('change',()=>choose(mode));
+    }
+    form.append(
+      n('h2','Solução do aluno'),
+      ...(itemSelect?[field('Item a corrigir',itemSelect)]:[]),
+      photoButton,textButton,uploads,digital,status,submit
+    );
+    host.append(form,result);
     const pid=()=>typeof problemId==='function'?problemId():problemId;
     function release(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;}
     function update(){
       digital.hidden=mode==='image'&&!recognized;uploads.hidden=mode==='digital';
       photoButton.setAttribute('aria-pressed',String(mode==='image'));textButton.setAttribute('aria-pressed',String(mode==='digital'));
-      submit.disabled=busy||!ready()||!check.checked||(!recognized&&mode!=='digital')||!solution.value.trim();
+      const missingItemHeader=itemSelect?.value==='complete' &&
+        !solution.value.split(/\r?\n/).some(line=>
+          /^\s*(?:\[[a-d]\]|\([a-d]\)|[a-d]\)|Item\s+\([a-d]\))\s*$/i.test(line));
+      submit.disabled=busy||!ready()||!check.checked||
+        (!recognized&&mode!=='digital')||!solution.value.trim()||
+        Boolean(itemSelect&&!itemSelect.value)||missingItemHeader;
+      if(missingItemHeader)
+        status.textContent='Identifique os itens [a], [b], [c] e [d] em linhas próprias, ou selecione um único item.';
     }
     function choose(value){
       if(busy)return;mode=value;recognized=null;attempt=null;attemptText=null;auditKey=null;check.checked=false;solution.readOnly=false;result.replaceChildren();
@@ -54,10 +84,7 @@
         const rows=await request(`/dynamic/attempts/${c.case_id}/audits/${run.audit_run_id}/independent-reviews`);review=rows.find(r=>!r.stale);
       }catch(error){reviewError='Grader preservado. Reviewer ou Reconciliation pendente; nenhuma nota final foi confirmada.';}
       if(disposed)return;
-      if(dynamic){result.append(n('p',reviewError||'Resultado registrado. Abrindo a análise detalhada…'));return;}
-      const report=n('div');result.append(report);if(reviewError)result.append(n('p',reviewError));
-      root.ConfIAReport.render(run.result,report,{context:'evaluator',auditRun:run,independentReview:review,reconciliation:rec,reviewError});
-      result.append(n('p','Resultado automático sujeito à revisão docente. Nenhuma divulgação foi realizada.'));
+      result.append(n('p',reviewError||'Resultado registrado. Abrindo a análise detalhada…'));
     }
     form.addEventListener('submit',async event=>{
       event.preventDefault();update();if(submit.disabled||disposed)return;
@@ -66,7 +93,10 @@
       try{
         if(!recognized && (!attempt||attemptText!==solution.value)){
           status.textContent='Preservando solução digital…';
-          attempt=await request('/tme/direct-solutions',{problem_id:pid(),external_candidate_ref:'SOL-'+root.crypto.randomUUID(),solution:solution.value,allow_preparation_review:true,policy_profile:'SCHOOL_EXAM'});attemptText=solution.value;
+          attempt=await request('/tme/direct-solutions',{problem_id:pid(),external_candidate_ref:'SOL-'+root.crypto.randomUUID(),solution:solution.value,
+        ...(itemSelect?.value&&itemSelect.value!=='complete'
+          ?{tme_item_id:itemSelect.value}:{}),
+        allow_preparation_review:true,policy_profile:'SCHOOL_EXAM'});attemptText=solution.value;
         }
         const c=recognized?.case||attempt;
         const h=await history(c),latest=h.revisions.at(-1);
@@ -78,7 +108,7 @@
         auditKey ||= root.crypto.randomUUID();
         const run=await request(`/tme/cases/${c.case_id}/audits`,{execution_key:auditKey,transcription_id:h.transcription.transcription_id,revision_number:latest.revision_number,acceptance_id:acceptance.acceptance_id});
         if(run.status==='FAILED')auditKey=null;
-        if(disposed)return;await showRun(c,run);if(dynamic&&run.status==='COMPLETED'&&run.result)openAfter=c.case_id;status.textContent=openAfter?'Abrindo a análise completa…':run.status==='COMPLETED'?'Correção disponível abaixo. Confira evidências e pendências.':'Auditoria não concluída; solução preservada.';
+        if(disposed)return;await showRun(c,run);if(run.status==='COMPLETED'&&run.result)openAfter=c.case_id;status.textContent=openAfter?'Abrindo a análise completa…':run.status==='COMPLETED'?'Correção disponível abaixo. Confira evidências e pendências.':'Auditoria não concluída; solução preservada.';
       }catch(error){if(!disposed){status.textContent=error.message;if(attempt)result.replaceChildren(savedLink(attempt));}}
       finally{busy=false;if(!disposed){setBusy(false);controls.forEach(el=>el.disabled=false);update();if(openAfter)onOpen(openAfter);}}
     });
