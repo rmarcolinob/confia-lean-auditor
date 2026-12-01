@@ -101,7 +101,7 @@ def _mathematical_data(fragment, *, allow_value=False):
         return None
     relation = bool(RELATION.search(fragment))
     interval = fragment.startswith('[') and fragment.endswith((']', ')'))
-    expression = bool(re.search(r'[+*/^²³−·×]|\\frac|\b(?:sin|sen|cos|log)', fragment))
+    expression = bool(re.search(r'[+*/^²³−·×-]|\\frac|\b(?:sin|sen|cos|log)', fragment))
     if not (relation or interval or expression or allow_value):
         return None
     if not relation and not interval and parsed.status != 'parsed' and not expression:
