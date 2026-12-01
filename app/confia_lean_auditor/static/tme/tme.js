@@ -250,7 +250,7 @@
     if(params.mode==="dynamic") {
       const page=Views.Page("Corrigir com DYNAMIC","Insira um problema, aprove a rubrica e corrija a resolução que você já possui.");
       page.heading.append(btn("Voltar às opções",()=>navigate("new"),"tme-button secondary"));
-      const host=node("div");host.id="confia-preparation";page.append(host);show(page);
+      const host=node("div");host.id="confia-preparation";host.style.display=params.problem_id?"":"none";page.append(host);if(params.problem_id)page.heading.append(btn("Trocar questão",()=>navigate("new",{mode:"dynamic"}),"tme-button secondary"));show(page);
       if(params.assessment_id && window.ConfIADynamicAssessment){
         preparation=window.ConfIADynamicAssessment.create({host,simplified:true,setBusy:value=>{state.busy=value;},onSelect:(id,step)=>writeRoute("new",{mode:"dynamic",assessment_id:id,step}),onOpenExam:id=>openExam(id).catch(showError),onUpload:id=>{preparation?.cancel();preparation=null;return fullExam.newCorrection({assessmentId:id});}});
         return preparation.load(params.assessment_id,params.step);
@@ -277,8 +277,10 @@
         });
 
         const status = node("p","Carregando questões...");
-        panel.append(node("h2","Minhas questões"),select,open,status);
+        const create=btn("Cadastrar nova questão",()=>{host.style.display="";panel.style.display="none";page.heading.append(btn("Minhas questões",()=>navigate("new",{mode:"dynamic"}),"tme-button secondary"));},"tme-button secondary");
+        panel.append(node("h2","Minhas questões"),node("p","Selecione uma questão para corrigir sem refazer o cadastro."),select,open,status,create);
         host.before(panel);
+        if(params.problem_id)panel.style.display="none";
 
         api("/dynamic/problems").then(problems=>{
           if(!Array.isArray(problems))throw Error("Resposta inválida");
@@ -1093,12 +1095,13 @@
       const detail = node("details"); detail.append(node("summary", "Observação registrada"), node("p", saved.decision.feedback || "Sem comentário.")); box.append(detail,actions(btn("Corrigir próxima",()=>nextCorrection(c).catch(showError)),btn("Voltar para fila",()=>navigate("cases"),"secondary")));return box;
     }
     if(c.dynamic_context && reconciliation && reconciliation.reconciled_suggested_score==null && !saved.reconciliationError && run?.status==="COMPLETED" && !run.stale){
-      box.append(adjudicationForm((saved.approvedRubric?.criteria||[]).map(d=>({...d,label:d.title,rubric_notes:d.notes})),reconciliation,saved,async values=>{
+      const manual=node('details',undefined,'manual-adjudication');manual.append(node('summary','Abrir revisão docente por critério — nota não determinada'));
+      manual.append(adjudicationForm((saved.approvedRubric?.criteria||[]).map(d=>({...d,label:d.title,rubric_notes:d.notes})),reconciliation,saved,async values=>{
         state.busy=true;
         try{saved.decision=await post(`/tme/cases/${c.case_id}/decision`,{...values,audit_run_id:run.audit_run_id,reconciliation_id:reconciliation.reconciliation_id,max_points:reconciliation.max_score});saved.loaded=false;}
         catch(error){state.message=error.message;}finally{state.busy=false;}
         await renderCorrection();
-      }));return box;
+      }));box.append(note('O ConfIA não determinou uma pontuação automática. A revisão docente por critério permanece disponível.'),manual);return box;
     }
     if(c.dynamic_context && (!reconciliation || saved.reconciliationError || run?.stale)){
       box.append(note("Conclua a revisão independente e a reconciliação corrente antes de homologar a sugestão."));return box;

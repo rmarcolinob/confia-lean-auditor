@@ -54,6 +54,7 @@
         const rows=await request(`/dynamic/attempts/${c.case_id}/audits/${run.audit_run_id}/independent-reviews`);review=rows.find(r=>!r.stale);
       }catch(error){reviewError='Grader preservado. Reviewer ou Reconciliation pendente; nenhuma nota final foi confirmada.';}
       if(disposed)return;
+      if(dynamic){result.append(n('p',reviewError||'Resultado registrado. Abrindo a análise detalhada…'));return;}
       const report=n('div');result.append(report);if(reviewError)result.append(n('p',reviewError));
       root.ConfIAReport.render(run.result,report,{context:'evaluator',auditRun:run,independentReview:review,reconciliation:rec,reviewError});
       result.append(n('p','Resultado automático sujeito à revisão docente. Nenhuma divulgação foi realizada.'));
@@ -61,6 +62,7 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();update();if(submit.disabled||disposed)return;
       busy=true;setBusy(true);const controls=[...form.querySelectorAll('input,textarea,button')];controls.forEach(el=>el.disabled=true);
+      let openAfter=null;
       try{
         if(!recognized && (!attempt||attemptText!==solution.value)){
           status.textContent='Preservando solução digital…';
@@ -76,9 +78,9 @@
         auditKey ||= root.crypto.randomUUID();
         const run=await request(`/tme/cases/${c.case_id}/audits`,{execution_key:auditKey,transcription_id:h.transcription.transcription_id,revision_number:latest.revision_number,acceptance_id:acceptance.acceptance_id});
         if(run.status==='FAILED')auditKey=null;
-        if(disposed)return;await showRun(c,run);status.textContent=run.status==='COMPLETED'?'Correção disponível abaixo. Confira evidências e pendências.':'Auditoria não concluída; solução preservada.';
+        if(disposed)return;await showRun(c,run);if(dynamic&&run.status==='COMPLETED'&&run.result)openAfter=c.case_id;status.textContent=openAfter?'Abrindo a análise completa…':run.status==='COMPLETED'?'Correção disponível abaixo. Confira evidências e pendências.':'Auditoria não concluída; solução preservada.';
       }catch(error){if(!disposed){status.textContent=error.message;if(attempt)result.replaceChildren(savedLink(attempt));}}
-      finally{busy=false;if(!disposed){setBusy(false);controls.forEach(el=>el.disabled=false);update();}}
+      finally{busy=false;if(!disposed){setBusy(false);controls.forEach(el=>el.disabled=false);update();if(openAfter)onOpen(openAfter);}}
     });
     // Integration point for Luis: consume ONLY a server-persisted transcription,
     // preserving its source, revision and acceptance. Never re-label OCR as manual text.
