@@ -558,6 +558,7 @@ form[aria-label="Adjudicação humana por critério"] button {
 }
 #app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar .decision-observation,
 #app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar .decision-error {
+  order: 0;
   grid-column: 1 / -1;
   width: 100%;
   min-width: 0;
