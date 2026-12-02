@@ -836,7 +836,7 @@
     if(c.dynamic_context && saved.dynamicDecisionHistory?.length){const history=node("details");history.append(node("summary","Histórico de confirmações"));for(const row of saved.dynamicDecisionHistory){const d=row.decision;history.append(node("p",`${row.current?"Confirmação corrente":"Confirmação anterior invalidada"} · Primeira análise: ${d.grader_suggested_points} · Sugestão reconciliada: ${d.suggested_points} · Nota final: ${d.final_points}`));}analysisBody.append(history);}
     const decisionBox = c.exam_submission_id ? node("div") : decisionPanel(c, saved, run?.status === "COMPLETED" && (!run.stale || saved.decision) ? run : null);
     if(c.exam_submission_id)decisionBox.hidden=true;
-    else { right.classList.add("analysis-with-decision"); right.append(decisionBox); }
+    else { right.className += " analysis-with-decision"; right.append(decisionBox); }
     const actionbar = node("div", undefined, "workspace-actions");
     const reading=saved.examReview?.reading_review;
     if(reading?.required && latest){
