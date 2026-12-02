@@ -309,3 +309,51 @@ def test_irrelevant_technical_alternative_does_not_override_engine_suggestion(of
     body.update(final_points=20)
     response=client.post(base+'/decision',json=body);assert response.status_code==201,response.text
     assert Decimal(response.json()['suggested_points'])==20
+
+
+def test_scoped_item_decision_keeps_suggestion_and_bounds_when_whole_problem_pending(offline):
+    """An item decision is not a fabricated 20-point whole-question grade."""
+    client, _, _ = offline
+    base, _, _, request = prepare(client, 1, {'a': '731-137=594'})
+    run, stored = execute(client, base, request)
+    item = next(i for i in stored.result.assessment.items if i.item_id == 'a')
+    assert item.status == 'decided'
+    assert item.points_awarded is not None
+    assert stored.result.score is None  # The other items were not submitted.
+    correct = dict(audit_run_id=run['audit_run_id'], tme_item_id='a',
+                   max_points=float(item.max_points), final_points=float(item.points_awarded))
+    # Scope and maximum must be checked against the immutable accepted run.
+    assert client.post(base+'/decision', json={**correct, 'tme_item_id':'b'}).status_code == 422
+    assert client.post(base+'/decision', json={**correct, 'max_points':20}).status_code == 422
+    assert client.post(base+'/decision', json={**correct, 'audit_run_id':None}).status_code == 422
+    response = client.post(base+'/decision', json=correct)
+    assert response.status_code == 201, response.text
+    decided = response.json()
+    assert decided['tme_item_id'] == 'a'
+    assert Decimal(decided['max_points']) == item.max_points
+    assert Decimal(decided['suggested_points']) == item.points_awarded
+    assert Decimal(decided['final_points']) == item.points_awarded
+    assert client.get(base+'/decision').json() == decided
+    # The underlying score of the complete question is unchanged.
+    assert audit_tme('TME2026P1', {'a': '731-137=594'},
+                     solution_id=stored.result.assessment.solution_id,
+                     use_lean=False)[1].items[0].points_awarded == item.points_awarded
+
+
+def test_scoped_item_decision_requires_justification_to_override(offline):
+    client, _, _ = offline
+    base, _, _, request = prepare(client, 1, {'a': '731-137=594'})
+    run, stored = execute(client, base, request)
+    item = next(i for i in stored.result.assessment.items if i.item_id == 'a')
+    assert item.status == 'decided'
+    assert item.points_awarded is not None and item.points_awarded > 0
+    other = float(item.points_awarded - Decimal(1))
+    body = dict(audit_run_id=run['audit_run_id'], tme_item_id='a',
+                max_points=float(item.max_points), final_points=other)
+    response = client.post(base+'/decision', json=body)
+    assert response.status_code == 422
+    response = client.post(base+'/decision',
+                           json={**body, 'override_reason':'Adjudicação docente com justificativa.'})
+    assert response.status_code == 201, response.text
+    assert Decimal(response.json()['suggested_points']) == item.points_awarded
+    assert Decimal(response.json()['final_points']) == item.points_awarded - 1
