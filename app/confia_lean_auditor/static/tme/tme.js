@@ -834,7 +834,9 @@
     right.append(closeDrawer, analysis);
     const divider = node("div", undefined, "pane-splitter"); layout.append(solution, divider, right); window.ConfiaWorkspaceControls.attachSplitter(layout, divider);
     if(c.dynamic_context && saved.dynamicDecisionHistory?.length){const history=node("details");history.append(node("summary","Histórico de confirmações"));for(const row of saved.dynamicDecisionHistory){const d=row.decision;history.append(node("p",`${row.current?"Confirmação corrente":"Confirmação anterior invalidada"} · Primeira análise: ${d.grader_suggested_points} · Sugestão reconciliada: ${d.suggested_points} · Nota final: ${d.final_points}`));}analysisBody.append(history);}
-    const decisionBox = c.exam_submission_id ? node("div") : decisionPanel(c, saved, run?.status === "COMPLETED" && (!run.stale || saved.decision) ? run : null);if(c.exam_submission_id)decisionBox.hidden=true;
+    const decisionBox = c.exam_submission_id ? node("div") : decisionPanel(c, saved, run?.status === "COMPLETED" && (!run.stale || saved.decision) ? run : null);
+    if(c.exam_submission_id)decisionBox.hidden=true;
+    else right.append(decisionBox);
     const actionbar = node("div", undefined, "workspace-actions");
     const reading=saved.examReview?.reading_review;
     if(reading?.required && latest){
@@ -890,16 +892,18 @@
     }
     const problem = state.problems?.find(p => (p.problem_id || p.id) === c.problem_id);
     const statement = Workspace.ProblemStatement(problem,saved,state.presentations);
-    show(heading, statement, layout, actionbar, decisionBox);
+    show(heading, statement, layout, actionbar, ...(c.exam_submission_id?[decisionBox]:[]));
     let sticky;
-    const updateClearance=()=>Workspace.reserveDecisionSpace(root,decisionBox,sticky);
+    const updateClearance=()=>Workspace.reserveDecisionSpace(root,c.exam_submission_id?decisionBox:null,sticky);
     saved.resizeObserver?.disconnect();
     if (window.ResizeObserver) { saved.resizeObserver=new window.ResizeObserver(()=>{updatePages();statement.updateStatementLayout();updateClearance();});saved.resizeObserver.observe(original);saved.resizeObserver.observe(statement.richContent);saved.resizeObserver.observe(decisionBox); }
     updatePages(); statement.updateStatementLayout();
-    if (!saved.decision && !c.exam_submission_id) {
+    // Only the pre-audit CTA stays fixed on small screens. Finalization lives
+    // exclusively below the analysis in the same column, without a duplicate score.
+    if (!saved.decision && !c.exam_submission_id && primary) {
       sticky = node("div", undefined, "correction-action-bar"); sticky.setAttribute("aria-label","Ação da correção");
-      if (primary) { const action = btn(primary.textContent,()=>primary.click()); action.disabled=primary.disabled; sticky.append(node("span",saved.processing ? "Processando…" : latest ? "Transcrição disponível" : "Solução preservada"),action); }
-      else { sticky.append(node("span",run?.result?.score == null ? "Sugestão não determinada" : `Sugestão ${String(run.result.score).replace(".",",")}`,"sticky-suggestion"),btn("Ajustar",()=>saved.adjustDecision(),"secondary"),btn("Finalizar",()=>saved.submitDecision())); }
+      const action = btn(primary.textContent,()=>primary.click()); action.disabled=primary.disabled;
+      sticky.append(node("span",saved.processing ? "Processando…" : latest ? "Transcrição disponível" : "Solução preservada"),action);
       for(const control of sticky.querySelectorAll("button")) control.disabled=control.disabled||state.busy;
       root.appendChild(sticky);saved.resizeObserver?.observe(sticky);
     }
@@ -1113,7 +1117,8 @@
 
     const box = node("section", undefined, "decision-bar"); box.setAttribute("aria-label", "Decisão do avaliador"); box.id="evaluator-decision";
     box.appendChild(node("h2","Decisão do avaliador"));
-    const suggestion = node("div", undefined, "decision-suggestion"); suggestion.append(node("span", "Sugestão ConfIA", "quiet-label"), node("strong", run?.result?.score == null ? "Não determinada" : `${String(run.result.score).replace(".", ",")} / ${run.result.max_score}`)); box.appendChild(suggestion);
+    // The analysis report already shows the ConfIA suggestion. Keep only
+    // the evaluator's decision controls here to avoid duplicate scoring UI.
     if (saved.decision) {
       const success=note("Correção registrada");success.classList.add("decision-success");
       box.append(success,node("strong", `Pontuação final do avaliador: ${saved.decision.final_points} / ${saved.decision.max_points}`), node("span", "Finalizada", "status"));
