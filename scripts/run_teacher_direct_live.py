@@ -23,7 +23,7 @@ MODEL_PREPARATION = "gpt-4.1"
 # Conservative reservation based on historical project tariff assumptions;
 # the API billing rate is independent and must be checked separately.
 USD_PER_MILLION = {
-    MODEL_SEMANTIC: (Decimal("2"), Decimal("10")),
+    MODEL_SEMANTIC: (Decimal("2.50"), Decimal("10")),  # 30m cache writes may exceed uncached input rate
     MODEL_PREPARATION: (Decimal("2"), Decimal("8")),
 }
 CAP_USD = Decimal("10.00")
