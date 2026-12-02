@@ -479,3 +479,19 @@ form[aria-label="Adjudicação humana por critério"] button {
     grid-row: 1;
   }
 }
+
+/* SPECIALIZED collapsible pauta */
+#app[data-view="workspace"] .tme-criteria > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 4px;
+  color: var(--confia-navy);
+  font-size: var(--confia-font-body);
+  font-weight: 650;
+}
+#app[data-view="workspace"] .tme-criteria[open] > summary {
+  border-bottom: 1px solid var(--confia-border);
+}
