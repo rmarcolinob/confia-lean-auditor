@@ -75,4 +75,6 @@ test('CSS da decisão na análise é responsivo e a finalização permanece vis�
   assert.match(css, /analysis-column\.analysis-with-decision > \.decision-bar > form > button:not\(\.secondary\)/);
   assert.match(css, /analysis-column\.analysis-with-decision > \.analysis-panel/);
   assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /input\[name="final"\]/);
+  assert.match(css, /width:\s*112px;/);
 });
