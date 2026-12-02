@@ -407,6 +407,8 @@ def decide(case_id: str, body: Union[HumanDecisionRequest, EvaluatorDecisionRequ
         from confia_lean_auditor.dynamic.router import guarded as dynamic_guarded
         return dynamic_guarded(decide_dynamic, case, body, user)
     if body.reconciliation_id or body.adjudication: raise HTTPException(422, "Reconciliação disponível somente para Dynamic.")
+    if body.tme_item_id and (case.dynamic_context or not body.audit_run_id):
+        raise HTTPException(422, "Decisão por item exige auditoria SPECIALIZED atual.")
     if not case.submission_id or body.final_points > body.max_points:
         raise HTTPException(422, "Pontuação ou fonte inválida.")
     try:
@@ -431,6 +433,30 @@ def decide(case_id: str, body: Union[HumanDecisionRequest, EvaluatorDecisionRequ
         source_hash = snapshot["audit_source_sha256"]
         result_hash = snapshot["audit_result_sha256"]
         suggestion = snapshot["confia_suggested_points"]
+        if body.tme_item_id:
+            # Bind a *single rubric item*, not a fraction of the full score.
+            # Both the selected item and the accepted student source must agree.
+            from .audit_models import TMEAuditResult
+            if not isinstance(run.result, TMEAuditResult):
+                raise HTTPException(422, "Decisão por item exige resultado SPECIALIZED.")
+            segments = [segment for segment in run.source.provenance.revision.segments
+                        if segment.text or segment.latex or segment.tme_diagrams]
+            if not segments or any(segment.tme_item_id != body.tme_item_id for segment in segments):
+                raise HTTPException(422, "O item solicitado não corresponde ao escopo da transcrição aceita.")
+            item = next((item for item in run.result.assessment.items
+                         if item.item_id == body.tme_item_id), None)
+            if item is None or body.max_points != item.max_points:
+                raise HTTPException(422, "Pontuação máxima ou item não corresponde à pauta verificada.")
+            if item.status == "decided" and item.points_awarded is not None:
+                # Semantic review_required may remain true even when exact
+                # item credit is decided. That is a human-review advisory.
+                suggestion = Decimal(str(item.points_awarded))
+            else:
+                # An indeterminate item still permits *manual adjudication*
+                # with a reason; never turn its known lower bound into a grade.
+                suggestion = None
+                if not (body.override_reason or "").strip():
+                    raise HTTPException(422, "Item indeterminado: justifique a decisão manual.")
     if suggestion is not None and Decimal(str(body.final_points)) != suggestion and not body.override_reason:
         raise HTTPException(422, "Informe o motivo da decisão diferente da sugestão.")
     decision = EvaluatorDecision(**body.model_dump(), case_id=case_id,
