@@ -75,7 +75,7 @@
       // Presentation only: aggregate decisions contain their children's
       // obligations. Render each actual obligation once per rubric item.
       const shown=displayed||new Set();
-      const row=n("details",null,"audit-criterion");row.open=false;row.dataset.criterionId=decision.item_id;
+      const row=n("details",null,"audit-criterion");row.open=!top;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
       const label=top?`Item (${decision.item_id})`:rules[decision.item_id]?.description || "Etapa da correção";
       const points=decision.status==="decided"&&decision.points_awarded!=null
@@ -86,8 +86,7 @@
       row.append(heading);
       if(top&&decision.needs_review)row.append(n("p",`Revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`));
       if(top&&decision.carry_forward_applied)row.append(n("p","Crédito pela continuidade coerente do raciocínio anterior."));
-      const stages=top?n("details",null,"tme-correction-stages"):null;
-      if(stages){stages.open=false;stages.append(n("summary","Etapas da correção"));}
+      const stages=top?n("div",null,"tme-correction-stages"):null;
       const target=stages||row;
       const selected=decision.selected_method_path || decision.selected_band;
       const children=selected?(decision.children||[]).filter(c=>c.item_id===selected):(decision.children||[]);
