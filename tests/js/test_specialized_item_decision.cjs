@@ -31,7 +31,8 @@ async function screen(first){
   const ui=await pilot({auditRun:run,mode:'TEXT',automatic:true,
     mockFetch:(url,options={})=>{
       if(url==='/tme/cases')return reply([current]);
-      if(url.startsWith('/tme/cases?'))return reply({items:[current],total:1,page:1,size:50,questions:['TME2026P1']});
+      if(url.startsWith('/tme/cases?'))return reply({items:[{...current,exam_code:'PROVA-1',operational_status:'inconclusive',
+        suggestion_available:true,updated_at:'2026-12-02T12:00:00Z'}],total:1,page:1,size:50,questions:['TME2026P1']});
       if(url==='/tme/cases/'+cid)return reply(current);
       if(url==='/tme/cases/'+cid+'/original-text')return reply({text:'35',teacher_confirmation_required:false});
       if(url==='/tme/problems')return reply([{problem_id:'TME2026P1',title:'TME² P1'}]);
