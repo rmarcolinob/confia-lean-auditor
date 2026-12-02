@@ -112,7 +112,7 @@
     };
     const criteria=n("details",null,"dense-criteria tme-criteria");
     criteria.open=false;
-    criteria.append(n("summary",`Critérios da pauta · ${a.items.length} itens`));
+    criteria.append(n("summary",`Critérios da pauta · ${a.items.length} ${a.items.length===1?"item":"itens"}`));
     if(scoped){
       showDecision(scoped,criteria,true);
       const others=a.items.filter(item=>item.item_id!==scoped.item_id);
