@@ -41,7 +41,7 @@ def audit_context(problem_id, use_lean):
 
 
 def split_accepted_items(source):
-    """Only explicit item metadata or standalone headers, never solution inference."""
+    """Only explicit item metadata or line-start headers, never inferred items."""
     items, diagrams, warnings, locations = {}, {}, [], []
     current = None
     allowed_items = {item.id for item in pauta_for(source.problem_id).items}
@@ -70,7 +70,10 @@ def split_accepted_items(source):
             if value is None:
                 continue
             for line in (value if value.endswith("\n") else value + "\n").splitlines(keepends=True):
-                marker = re.fullmatch(r'\s*(?:\[([abcd])\]|\(([abcd])\)|([abcd])\)|Item\s+\(([abcd])\))\s*', line, re.IGNORECASE)
+                # Explicit prefix allows "[a] 35" as well as a standalone
+                # "[a]" line. Never infer an item from unlabelled mathematics
+                # or split an embedded marker in the middle of a line.
+                marker = re.match(r'^\s*(?:\[([abcd])\]|\(([abcd])\)|([abcd])\)|Item\s+\(([abcd])\))(?=\s|$)', line, re.IGNORECASE)
                 if marker:
                     label = next(v for v in marker.groups() if v).lower()
                     if segment.tme_item_id and label != segment.tme_item_id:
@@ -78,7 +81,10 @@ def split_accepted_items(source):
                     if label not in allowed_items:
                         raise SourceIntegrityError()
                     current = label
-                    continue
+                    rest = line[marker.end():]
+                    if not rest.strip():
+                        continue
+                    line = rest.lstrip(' \t')
                 if current is None:
                     if line.strip():
                         warnings.append('Trecho sem identificação de item; indique [a], [b] [c] ou [d], conforme a questão, na revisão aceita.')
