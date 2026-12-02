@@ -401,6 +401,8 @@ def decide(case_id: str, body: Union[HumanDecisionRequest, EvaluatorDecisionRequ
         response.headers["Cache-Control"] = "no-store"
         return review_guarded(decide_question, case_id, body, user)
     if not isinstance(body, EvaluatorDecisionRequest): raise HTTPException(422, "Contrato de decisão inválido.")
+    if body.tme_item_id and case.dynamic_context:
+        raise HTTPException(422, "Escopo por item exclusivo do SPECIALIZED.")
     from confia_lean_auditor.dynamic.reconciliation_service import activity
     if case.dynamic_context and (body.reconciliation_id or activity(case)):
         from confia_lean_auditor.dynamic.human_decisions import decide as decide_dynamic
