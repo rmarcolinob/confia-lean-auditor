@@ -435,3 +435,47 @@ form[aria-label="Adjudicação humana por critério"] button {
   margin-left: 0;
   white-space: normal;
 }
+
+
+/* SPECIALIZED pauta: explicit label/score cells, rather than a text node
+   forced into the 18px icon column by the generic criterion grid. */
+#app[data-view="workspace"] .tme-criteria .audit-criterion > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content 12px;
+  align-items: start;
+  column-gap: 8px;
+  row-gap: 4px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#app[data-view="workspace"] .tme-criteria .audit-criterion > summary .criterion-label {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+#app[data-view="workspace"] .tme-criteria .audit-criterion > summary .criterion-score {
+  grid-column: 2;
+  justify-self: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#app[data-view="workspace"] .tme-criteria .audit-criterion > summary::after {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+@media (max-width: 767px) {
+  #app[data-view="workspace"] .tme-criteria .audit-criterion > summary {
+    grid-template-columns: minmax(0, 1fr) 12px;
+  }
+  #app[data-view="workspace"] .tme-criteria .audit-criterion > summary .criterion-score {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  #app[data-view="workspace"] .tme-criteria .audit-criterion > summary::after {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
