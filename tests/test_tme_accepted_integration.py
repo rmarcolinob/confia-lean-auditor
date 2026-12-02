@@ -311,8 +311,9 @@ def test_irrelevant_technical_alternative_does_not_override_engine_suggestion(of
     assert Decimal(response.json()['suggested_points'])==20
 
 
-def test_scoped_item_decision_keeps_suggestion_and_bounds_when_whole_problem_pending(offline):
+def test_scoped_item_decision_keeps_suggestion_and_bounds_when_whole_problem_pending(offline, monkeypatch):
     """An item decision is not a fabricated 20-point whole-question grade."""
+    monkeypatch.setenv("CONFIA_SPECIALIZED_POLICY", "semantic-b-minimal.v1")
     client, _, _ = offline
     base, _, _, request = prepare(client, 1, {'a': '731-137=594'})
     run, stored = execute(client, base, request)
@@ -340,7 +341,8 @@ def test_scoped_item_decision_keeps_suggestion_and_bounds_when_whole_problem_pen
                      use_lean=False)[1].items[0].points_awarded == item.points_awarded
 
 
-def test_scoped_item_decision_requires_justification_to_override(offline):
+def test_scoped_item_decision_requires_justification_to_override(offline, monkeypatch):
+    monkeypatch.setenv("CONFIA_SPECIALIZED_POLICY", "semantic-b-minimal.v1")
     client, _, _ = offline
     base, _, _, request = prepare(client, 1, {'a': '731-137=594'})
     run, stored = execute(client, base, request)
