@@ -45,4 +45,8 @@ test('decision clearance follows measured bar heights including wrapping and saf
   assert.equal(ui.root.style['--decision-clearance'],'61px');assert.equal(ui.root.style['--action-clearance'],'99px');
   decision.getBoundingClientRect=()=>({height:104});reserve(ui.root,decision,action);
   assert.equal(ui.root.style['--decision-clearance'],'104px');
+  // Quando a decisão passa a integrar a coluna, limpar a reserva anterior.
+  reserve(ui.root,null,null);
+  assert.equal(ui.root.style['--decision-clearance'],'0px');
+  assert.equal(ui.root.style['--action-clearance'],'0px');
 });
