@@ -71,7 +71,10 @@
     summary.append(n("p","A nota final é uma decisão do avaliador."));
     report.append(summary);
     for(const warning of data.input_warnings||[]) report.append(n("p",warning,"formal-warning"));
-    const showDecision=(decision,container,top=false)=>{
+    const showDecision=(decision,container,top=false,displayed=null)=>{
+      // Presentation only: aggregate decisions contain their children's
+      // obligations. Render each actual obligation once per rubric item.
+      const shown=displayed||new Set();
       const row=n("details",null,"audit-criterion");row.open=false;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
       const label=top?`Item (${decision.item_id})`:rules[decision.item_id]?.description || "Etapa da correção";
@@ -81,11 +84,18 @@
       const heading=n("summary");
       heading.append(n("span",label,"criterion-label"),n("strong",points,"criterion-score"));
       row.append(heading);
-      if(decision.needs_review)row.append(n("p",`Revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`));
-      if(decision.carry_forward_applied)row.append(n("p","Crédito pela continuidade coerente do raciocínio anterior."));
-      const seen=new Set();
-      for(const o of decision.obligations||[]){
-        if(seen.has(o.obligation_id))continue;seen.add(o.obligation_id);
+      if(top&&decision.needs_review)row.append(n("p",`Revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`));
+      if(top&&decision.carry_forward_applied)row.append(n("p","Crédito pela continuidade coerente do raciocínio anterior."));
+      const stages=top?n("details",null,"tme-correction-stages"):null;
+      if(stages){stages.open=false;stages.append(n("summary","Etapas da correção"));}
+      const target=stages||row;
+      const selected=decision.selected_method_path || decision.selected_band;
+      const children=selected?(decision.children||[]).filter(c=>c.item_id===selected):(decision.children||[]);
+      // Intermediate decisions have the same accumulated evidence as their
+      // children. Display the individual evidence at the leaves, not again
+      // at every level of the scoring tree.
+      if(!children.length)for(const o of decision.obligations||[]){
+        if(shown.has(o.obligation_id))continue;shown.add(o.obligation_id);
         const box=n("div",null,"criterion-evidence");box.dataset.mathematicalStatus=o.effective_status;
         const statusLabel=o.effective_status==="refuted" && o.metadata?.semantic_fallback?.decision==="not_met"
           ? "Critério não atendido" : labels[o.effective_status];
@@ -98,17 +108,19 @@
         const checks=data.bridge.auditor.facts.filter(f=>f.student_check && (o.source_claim_ids||[]).some(id=>f.source_claim_ids.includes(id))).map(f=>f.student_check);
         if(checks.some(c=>c.status==="verified" && c.compiled && c.lean_file))box.append(n("p","Verificação formal com Lean: confirmada (etapa local).","formal-status"));
         if(checks.some(c=>c.status==="refuted" && c.refutation_verified && c.refutation_lean_file))box.append(n("p","Verificação formal: afirmação incompatível (etapa local).","formal-status"));
-        if(o.verification_source==="deterministic"||o.verification_source==="canonical_equivalence")box.append(n("p","Verificação matemática da evidência encontrada."));
+        if((o.effective_status==="supported"||o.effective_status==="refuted")
+          && (o.verification_source==="deterministic"||o.verification_source==="canonical_equivalence"))
+          box.append(n("p","Verificação matemática da evidência encontrada."));
         if(o.metadata?.semantic_fallback){
           box.append(n("p","Avaliação semântica pela pauta · sem certificação formal."));
           box.append(n("p",o.metadata.semantic_fallback.response?.justification || "Revisão pendente."));
           for(const q of o.metadata.semantic_fallback.quotes || [])box.append(n("blockquote",q.text,"evidence-quote"));
         }
-        row.append(box);
+        target.append(box);
       }
-      const selected=decision.selected_method_path || decision.selected_band;
-      const children=selected?(decision.children||[]).filter(c=>c.item_id===selected):(decision.children||[]);
-      children.forEach(child=>showDecision(child,row));container.append(row);
+      children.forEach(child=>showDecision(child,target,false,shown));
+      if(stages)row.append(stages);
+      container.append(row);
     };
     const criteria=n("details",null,"dense-criteria tme-criteria");
     criteria.open=false;
@@ -119,7 +131,7 @@
       if(others.length){
         const more=n("details");
         more.append(n("summary",`Outros itens da pauta (${others.length})`));
-        others.forEach(item=>showDecision(item,more,false));
+        others.forEach(item=>showDecision(item,more,true));
         criteria.append(more);
       }
     }else a.items.forEach(item=>showDecision(item,criteria,true));
