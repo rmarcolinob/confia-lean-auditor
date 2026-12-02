@@ -627,26 +627,7 @@ form[aria-label="Adjudicação humana por critério"] button {
   border-left: 2px solid var(--confia-border);
   min-width: 0;
 }
-#app[data-view="workspace"] .tme-criteria .tme-correction-stages > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 4px;
-  font-size: var(--confia-font-sm);
-  font-weight: 600;
-  color: var(--confia-blue-dark);
-}
-#app[data-view="workspace"] .tme-criteria .tme-correction-stages > summary::after {
-  display: block;
-  flex: 0 0 6px;
-}
-#app[data-view="workspace"] .tme-criteria .tme-correction-stages[open] > summary {
-  border-bottom: 1px solid var(--confia-border);
-}
+/* Etapas já aparecem ao abrir o item: sem outro controle recolhível. */
 #app[data-view="workspace"] .tme-criteria .tme-correction-stages > .audit-criterion {
   min-width: 0;
 }
