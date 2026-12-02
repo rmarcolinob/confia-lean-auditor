@@ -609,3 +609,44 @@ form[aria-label="Adjudicação humana por critério"] button {
     max-height: calc(100dvh - 6rem);
   }
 }
+
+
+/* DEC10: compact evaluator grade and nested SPECIALIZED steps */
+#app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar
+  > form > label > input[name="final"] {
+  display: block;
+  width: 112px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+#app[data-view="workspace"] .tme-criteria .tme-correction-stages {
+  margin: 6px 0 10px 12px;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--confia-border);
+  min-width: 0;
+}
+#app[data-view="workspace"] .tme-criteria .tme-correction-stages > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 4px;
+  font-size: var(--confia-font-sm);
+  font-weight: 600;
+  color: var(--confia-blue-dark);
+}
+#app[data-view="workspace"] .tme-criteria .tme-correction-stages > summary::after {
+  display: block;
+  flex: 0 0 6px;
+}
+#app[data-view="workspace"] .tme-criteria .tme-correction-stages[open] > summary {
+  border-bottom: 1px solid var(--confia-border);
+}
+#app[data-view="workspace"] .tme-criteria .tme-correction-stages > .audit-criterion {
+  min-width: 0;
+}
