@@ -78,7 +78,9 @@
       const points=decision.status==="decided"&&decision.points_awarded!=null
         ?`${fmt(decision.points_awarded)} / ${fmt(decision.max_points)}`
         :`Intervalo ${fmt(decision.known_points)}–${fmt(decision.possible_points)} / ${fmt(decision.max_points)} · pendente`;
-      row.append(n("summary",`${label} — ${points}`));
+      const heading=n("summary");
+      heading.append(n("span",label,"criterion-label"),n("strong",points,"criterion-score"));
+      row.append(heading);
       if(decision.needs_review)row.append(n("p",`Revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`));
       if(decision.carry_forward_applied)row.append(n("p","Crédito pela continuidade coerente do raciocínio anterior."));
       const seen=new Set();
@@ -108,7 +110,7 @@
       const children=selected?(decision.children||[]).filter(c=>c.item_id===selected):(decision.children||[]);
       children.forEach(child=>showDecision(child,row));container.append(row);
     };
-    const criteria=n("section",null,"dense-criteria");criteria.append(n("h3","Critérios da pauta"));
+    const criteria=n("section",null,"dense-criteria tme-criteria");criteria.append(n("h3","Critérios da pauta"));
     if(scoped){
       showDecision(scoped,criteria,true);
       const others=a.items.filter(item=>item.item_id!==scoped.item_id);
