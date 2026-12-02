@@ -103,11 +103,13 @@ class EvaluatorDecisionRequest(SubmissionModel):
     @model_serializer(mode="wrap")
     def preserve_decision_shape(self, handler):
         data=handler(self)
-        for key in ("adjudication", "reconciliation_id", "reconciliation_sha256", "grader_suggested_points", "independent_review_id", "transcription_version_id", "review_required_snapshot", "review_reasons_snapshot", "human_decision_id"):
+        for key in ("adjudication", "reconciliation_id", "reconciliation_sha256", "grader_suggested_points", "independent_review_id", "transcription_version_id", "review_required_snapshot", "review_reasons_snapshot", "human_decision_id", "tme_item_id"):
             if key not in self.model_fields_set: data.pop(key,None)
         return data
 
     audit_run_id: Optional[str] = Field(default=None, pattern=r"^aud_[0-9a-f]{64}$")
+    # Item-only review is a separate human decision, never a whole-problem score.
+    tme_item_id: Optional[str] = Field(default=None, pattern=r"^[a-z][a-z0-9_.-]{0,30}$")
     max_points: Decimal = Field(gt=0, le=1000, decimal_places=2)
     final_points: Points
     feedback: str = Field(default="", max_length=10000)
