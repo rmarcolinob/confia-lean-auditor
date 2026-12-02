@@ -52,12 +52,12 @@
       photoButton.setAttribute('aria-pressed',String(mode==='image'));textButton.setAttribute('aria-pressed',String(mode==='digital'));
       const missingItemHeader=itemSelect?.value==='complete' &&
         !solution.value.split(/\r?\n/).some(line=>
-          /^\s*(?:\[[a-d]\]|\([a-d]\)|[a-d]\)|Item\s+\([a-d]\))\s*$/i.test(line));
+          /^\s*(?:\[[a-d]\]|\([a-d]\)|[a-d]\)|Item\s+\([a-d]\))(?=\s|$)/i.test(line));
       submit.disabled=busy||!ready()||!check.checked||
         (!recognized&&mode!=='digital')||!solution.value.trim()||
         Boolean(itemSelect&&!itemSelect.value)||missingItemHeader;
       if(missingItemHeader)
-        status.textContent='Identifique os itens [a], [b], [c] e [d] em linhas próprias, ou selecione um único item.';
+        status.textContent='Identifique o item no início da linha (por exemplo, [a] 35) ou selecione um único item.';
     }
     function choose(value){
       if(busy)return;mode=value;recognized=null;attempt=null;attemptText=null;auditKey=null;check.checked=false;solution.readOnly=false;result.replaceChildren();
