@@ -102,3 +102,26 @@ test('Distingue zero do item e total pendente', async () => {
   assert.match(output,/Total da questão \(20 pontos\): não determinado/);
   assert.match(output,/Intervalo 0–5 \/ 5/);
 });
+
+
+test('Resolução completa aceita cabeçalho explícito com resposta na mesma linha', async () => {
+  const ui = await openSpecialized();
+  const item = find(ui, 'Item da resolução TME');
+  item.value = 'complete';
+  item.handlers.change();
+
+  const original = '[a] 35\\n[b]\\n[c]\\n[d]';
+  const solution = find(ui, 'Solução já digital');
+  solution.value = original;
+  const confirmation = find(ui, 'Confirmo o texto da solução');
+  confirmation.checked = true;
+  confirmation.handlers.change();
+  const submit = walk(ui.root).find(e => e.tag === 'button' && e.textContent === 'Corrigir solução');
+  assert.equal(submit.disabled, false);
+  await walk(ui.root).find(e => e.tag === 'form').handlers.submit({preventDefault(){}});
+  const call = ui.calls.find(c => c.url === '/tme/direct-solutions');
+  assert.ok(call);
+  const request = JSON.parse(call.options.body);
+  assert.equal(request.solution, original);
+  assert.equal('tme_item_id' in request, false, 'Marcadores explícitos governam o escopo completo');
+});
