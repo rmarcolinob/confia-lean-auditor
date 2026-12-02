@@ -666,6 +666,16 @@
     if (state.current !== c || state.view !== "workspace") return;
     state.history = saved.history; root.dataset.decisionState=saved.decision?"finalized":"active";
     const latest = saved.history?.revisions.at(-1), run = runFor(c);
+    // Only explicit per-segment item metadata from the accepted current
+    // revision can authorize item-scoped teacher decisions.
+    const activeSegments=(latest?.segments||[]).filter(s=>s.text||s.latex||(s.tme_diagrams||[]).length);
+    const scopedItemId=run?.status==="COMPLETED" && !run.stale &&
+      run.result?.schema_version==="tme-audit-result.v1" &&
+      run.result.accepted_transcription_revision_id===
+        `${saved.history?.transcription?.transcription_id}:${latest?.revision_number}` &&
+      activeSegments.length && activeSegments.every(s=>
+        s.tme_item_id && s.tme_item_id===activeSegments[0].tme_item_id)
+      ?activeSegments[0].tme_item_id:null;
     const layout = node("div", undefined, "correction-workspace"), solution = card(), right = node("aside", undefined, "analysis-column");
     solution.classList.add("solution-panel"); solution.id = "solution-pane"; right.id = "analysis-pane"; right.setAttribute("aria-label", "Análise ConfIA");
     const solutionHeading = node("header", undefined, "pane-header"); solutionHeading.appendChild(node("h2", "Solução do participante"));
@@ -813,16 +823,7 @@
       if (run.stale) analysisBody.appendChild(note("Análise de uma revisão anterior. Analise a revisão atual antes de vincular a decisão."));
       if (run.result) {
         const report=node("div");
-        const revision=saved.history?.revisions?.at(-1);
-        const segments=(revision?.segments||[]).filter(s=>s.text||s.latex);
-        const sameVersion=!run.stale &&
-          run.result.schema_version==="tme-audit-result.v1" &&
-          run.result.accepted_transcription_revision_id===
-            `${saved.history?.transcription?.transcription_id}:${revision?.revision_number}`;
-        const itemScope=sameVersion&&segments.length&&segments.every(s=>
-          s.tme_item_id&&s.tme_item_id===segments[0].tme_item_id)
-          ?segments[0].tme_item_id:null;
-        window.ConfIAReport.render(run.result, report, { context: "evaluator", auditRun: run, workspace: true, tmeItemScope:itemScope, uiState: saved, independentReview:saved.independentReviews?.[run.audit_run_id]?.[0], reviewError:saved.reviewError, reviewBusy:state.busy, onIndependentReview:()=>reviewDynamic(c,run), reconciliation:saved.reconciliation, dynamicPolicy:saved.dynamicPolicy, reconciliationError:saved.reconciliationError, onReconcile:profile=>reconcileDynamic(c,run,profile) }); analysisBody.appendChild(report); }
+        window.ConfIAReport.render(run.result, report, { context: "evaluator", auditRun: run, workspace: true, tmeItemScope:scopedItemId, uiState: saved, independentReview:saved.independentReviews?.[run.audit_run_id]?.[0], reviewError:saved.reviewError, reviewBusy:state.busy, onIndependentReview:()=>reviewDynamic(c,run), reconciliation:saved.reconciliation, dynamicPolicy:saved.dynamicPolicy, reconciliationError:saved.reconciliationError, onReconcile:profile=>reconcileDynamic(c,run,profile) }); analysisBody.appendChild(report); }
       else analysisBody.appendChild(note("Não foi possível concluir a análise. A decisão humana permanece disponível."));
     } else if (!saved.processing) analysisBody.appendChild(note((c.exam_submission_id || c.source_mode==="TEXT") ? "Aguardando análise. Nenhuma pontuação foi calculada para esta leitura." : "Reconheça a solução e analise para consultar critérios, evidências e verificações."));
     if(c.exam_submission_id && saved.examReview.reanalysis_required)analysisBody.prepend(note("Leitura alterada — reanálise necessária. A leitura foi corrigida. Reanalise esta questão para atualizar a sugestão. Análises anteriores permanecem no histórico."));
@@ -834,7 +835,7 @@
     right.append(closeDrawer, analysis);
     const divider = node("div", undefined, "pane-splitter"); layout.append(solution, divider, right); window.ConfiaWorkspaceControls.attachSplitter(layout, divider);
     if(c.dynamic_context && saved.dynamicDecisionHistory?.length){const history=node("details");history.append(node("summary","Histórico de confirmações"));for(const row of saved.dynamicDecisionHistory){const d=row.decision;history.append(node("p",`${row.current?"Confirmação corrente":"Confirmação anterior invalidada"} · Primeira análise: ${d.grader_suggested_points} · Sugestão reconciliada: ${d.suggested_points} · Nota final: ${d.final_points}`));}analysisBody.append(history);}
-    const decisionBox = c.exam_submission_id ? node("div") : decisionPanel(c, saved, run?.status === "COMPLETED" && (!run.stale || saved.decision) ? run : null);
+    const decisionBox = c.exam_submission_id ? node("div") : decisionPanel(c, saved, run?.status === "COMPLETED" && (!run.stale || saved.decision) ? run : null, scopedItemId);
     if(c.exam_submission_id)decisionBox.hidden=true;
     else { right.className += " analysis-with-decision"; right.append(decisionBox); }
     const actionbar = node("div", undefined, "workspace-actions");
@@ -1111,9 +1112,13 @@
     }finally{state.busy=false;saved.processing=null;saved.loaded=false;}
     if(state.current===c&&state.view==="workspace")await renderCorrection();
   }
-  function decisionPanel(c, saved, run) {
+  function decisionPanel(c, saved, run, scopedItemId=null) {
     const reconciliation=c.dynamic_context?saved.reconciliation:null;
     if(reconciliation && run)run={...run,result:{...run.result,score:reconciliation.reconciled_suggested_score==null?null:Number(reconciliation.reconciled_suggested_score),max_score:Number(reconciliation.max_score)}};
+    const scopedItem=scopedItemId&&!c.dynamic_context?
+      (run?.result?.assessment?.items||[]).find(item=>item.item_id===scopedItemId):null;
+    const scopedScore=scopedItem?.status==="decided" && scopedItem.points_awarded!=null
+      ?Number(scopedItem.points_awarded):null;
 
     const box = node("section", undefined, "decision-bar"); box.setAttribute("aria-label", "Decisão do avaliador"); box.id="evaluator-decision";
     box.appendChild(node("h2","Decisão do avaliador"));
@@ -1121,7 +1126,7 @@
     // the evaluator's decision controls here to avoid duplicate scoring UI.
     if (saved.decision) {
       const success=note("Correção registrada");success.classList.add("decision-success");
-      box.append(success,node("strong", `Pontuação final do avaliador: ${saved.decision.final_points} / ${saved.decision.max_points}`), node("span", "Finalizada", "status"));
+      box.append(success,node("strong", `${saved.decision.tme_item_id?`Item (${saved.decision.tme_item_id}) · `:""}Pontuação final do avaliador: ${saved.decision.final_points} / ${saved.decision.max_points}`), node("span", "Finalizada", "status"));
       if(saved.decision.adjudication)box.append(humanDecisionDetails(saved.decision));
       const detail = node("details"); detail.append(node("summary", "Observação registrada"), node("p", saved.decision.feedback || "Sem comentário.")); box.append(detail,actions(btn("Corrigir próxima",()=>nextCorrection(c).catch(showError)),btn("Voltar para fila",()=>navigate("cases"),"secondary")));return box;
     }
@@ -1137,27 +1142,38 @@
     if(c.dynamic_context && (!reconciliation || saved.reconciliationError || run?.stale)){
       box.append(note("Conclua a revisão independente e a reconciliação corrente antes de homologar a sugestão."));return box;
     }
+    if(scopedItemId)box.append(note(`Decisão exclusiva do item (${scopedItemId}); a nota total da questão permanece independente. ${scopedItem?.needs_review?"Conferência humana recomendada.":""}`));
     const form = node("form"), controls = {}, extras = node("details", undefined, "decision-observation"); extras.open = Boolean(saved.observationOpen);
     const observationFields = node("div", undefined, "observation-fields");
     extras.append(node("summary", "Adicionar observação"), observationFields); extras.addEventListener("toggle", () => { saved.observationOpen = extras.open; });
-    const expected = () => run?.result?.score == null || !Number(run?.result?.max_score) ? null : Math.round((run.result.score / run.result.max_score * Number(controls.max.value) + Number.EPSILON) * 100) / 100;
+    const expected = () => scopedItemId
+      ?(scopedScore==null ? null : scopedScore)
+      :run?.result?.score == null || !Number(run?.result?.max_score)
+        ?null:Math.round((run.result.score / run.result.max_score * Number(controls.max.value) + Number.EPSILON) * 100) / 100;
     const reveal = () => { extras.open=true; saved.observationOpen=true; };
     // Mirrors audit_snapshot's existing eligibility; technical failures never
     // create a compulsory override reason that the server does not require.
     const result=run?.result;
     const suggestionEligible=result && result.rubric_assessment?.assessment_status!=="indeterminate" && !(result.rubric_assessment?.items||[]).some(item=>item.verification_status==="technical_error") && !(result.microclaims||[]).some(item=>item.verification_status==="technical_error") && result.pedagogical_report?.verification_status!=="technical_error";
-    const validateReason = () => { const value=expected();const differs=suggestionEligible && value!==null && controls.final.value!=="" && Number(controls.final.value)!==value;controls.reason.required=differs;if(differs)reveal(); };
+    const validateReason = () => {
+      const value=expected();
+      const differs=suggestionEligible && value!==null && controls.final.value!=="" && Number(controls.final.value)!==value;
+      const manualItem=Boolean(scopedItemId&&value===null&&controls.final.value!=="");
+      controls.reason.required=differs||manualItem;
+      if(differs||manualItem)reveal();
+    };
     for (const [name, label] of [["max", "Pontuação máxima"], ["final", "Pontuação final"], ["feedback", "Justificativa / devolutiva"], ["reason", "Motivo para divergir da sugestão"]]) {
       const input = node(["max", "final"].includes(name) ? "input" : "textarea"); controls[name] = input; input.name = name; if(name==="final") input.placeholder="—";
       if (["max", "final"].includes(name)) { input.type = "number"; input.min = name === "max" ? "0.01" : "0"; input.max = "1000"; input.step = "0.01"; input.required = true; }
       else input.maxLength=name==="reason"?2000:10000;
-      input.value = saved.draft[name] ?? (name === "max" ? String(run?.result?.max_score || 10) : "");
+      input.value = saved.draft[name] ?? (name === "max" ? String(scopedItem?.max_points??run?.result?.max_score??10) : "");
       input.addEventListener("input", () => { saved.draft[name] = input.value; validateReason(); });
       (name === "final" ? form : observationFields).appendChild(field(label, input));
     }
     if(reconciliation){controls.max.readOnly=true;controls.max.value=String(reconciliation.max_score);}
+    if(scopedItem){controls.max.readOnly=true;controls.max.value=String(scopedItem.max_points);}
     validateReason();
-    const use = btn("Usar sugestão", () => { if (expected() != null) { controls.final.value = String(expected()); saved.draft.final = controls.final.value; validateReason(); controls.final.focus(); } }, "secondary"); use.disabled = state.busy || run?.result?.score == null;
+    const use = btn("Usar sugestão", () => { if (expected() != null) { controls.final.value = String(expected()); saved.draft.final = controls.final.value; validateReason(); controls.final.focus(); } }, "secondary"); use.disabled = state.busy || expected()===null;
     const adjust = btn("Ajustar", () => { reveal(); controls.final.focus(); box.scrollIntoView({block:"center",behavior:"smooth"}); }, "secondary ghost"); saved.adjustDecision=()=>adjust.click();
     const error = note(""); error.classList.add("decision-error");
     const submit = btn("Finalizar correção", async () => {
@@ -1171,10 +1187,10 @@
       state.busy = true; submit.disabled = true; use.disabled = true; adjust.disabled=true;
       try {
         await ensureAcceptance(c,saved.history,saved.history.revisions.at(-1));
-        saved.decision = await post(`/tme/cases/${c.case_id}/decision`, { audit_run_id: run?.audit_run_id || null, ...(reconciliation?{reconciliation_id:reconciliation.reconciliation_id}:{}), max_points: Number(controls.max.value), final_points: Number(controls.final.value), feedback: controls.feedback.value, override_reason: controls.reason.value.trim() || null });
+        saved.decision = await post(`/tme/cases/${c.case_id}/decision`, { audit_run_id: run?.audit_run_id || null, ...(reconciliation?{reconciliation_id:reconciliation.reconciliation_id}:{}), ...(scopedItemId?{tme_item_id:scopedItemId}:{}), max_points: Number(controls.max.value), final_points: Number(controls.final.value), feedback: controls.feedback.value, override_reason: controls.reason.value.trim() || null });
         saved.draft = {}; state.message = "Correção registrada."; if(!c.dynamic_context)c.status="DECIDED";else saved.loaded=false;
       } catch (_) { reveal(); error.textContent = "Não foi possível registrar a decisão. Confira a justificativa e tente novamente."; }
-      finally { state.busy = false; submit.disabled = false; use.disabled = run?.result?.score == null; adjust.disabled=false; }
+      finally { state.busy = false; submit.disabled = false; use.disabled = expected()===null; adjust.disabled=false; }
       if (saved.decision && state.current === c && state.view === "workspace") await renderCorrection();
     }, run ? "" : "secondary"); submit.disabled = state.busy; adjust.disabled=state.busy;
     saved.submitDecision=()=>{box.scrollIntoView({block:"center",behavior:"smooth"});return submit.click();};
