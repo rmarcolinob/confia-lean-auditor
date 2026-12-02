@@ -72,7 +72,7 @@
     report.append(summary);
     for(const warning of data.input_warnings||[]) report.append(n("p",warning,"formal-warning"));
     const showDecision=(decision,container,top=false)=>{
-      const row=n("details",null,"audit-criterion");row.open=top;row.dataset.criterionId=decision.item_id;
+      const row=n("details",null,"audit-criterion");row.open=false;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
       const label=top?`Item (${decision.item_id})`:rules[decision.item_id]?.description || "Etapa da correção";
       const points=decision.status==="decided"&&decision.points_awarded!=null
@@ -110,7 +110,9 @@
       const children=selected?(decision.children||[]).filter(c=>c.item_id===selected):(decision.children||[]);
       children.forEach(child=>showDecision(child,row));container.append(row);
     };
-    const criteria=n("section",null,"dense-criteria tme-criteria");criteria.append(n("h3","Critérios da pauta"));
+    const criteria=n("details",null,"dense-criteria tme-criteria");
+    criteria.open=false;
+    criteria.append(n("summary",`Critérios da pauta · ${a.items.length} itens`));
     if(scoped){
       showDecision(scoped,criteria,true);
       const others=a.items.filter(item=>item.item_id!==scoped.item_id);
