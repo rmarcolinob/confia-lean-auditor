@@ -48,12 +48,12 @@ test('SPECIALIZED report renders item titles and points in independent cells', (
   assert.equal(rows.length,2);
   const steps=walk(rows[0]).find(e=>e.className==='tme-correction-stages');
   assert.ok(steps,'O item deve conter suas etapas');
-  assert.equal(steps.tag,'details');
-  assert.equal(steps.open,false);
-  assert.equal(steps.children[0].tag,'summary');
-  assert.equal(steps.children[0].textContent,'Etapas da correção');
-  assert.ok(rows.every(row=>row.tag==='details' && row.open===false),
-    'Itens e etapas devem iniciar recolhidos, sem ocultar os registros de notas');
+  assert.equal(steps.tag,'div','Não deve haver um segundo controle recolhível');
+  assert.equal(steps.children[0],rows[1],
+    'Os critérios devem ser filhos diretos do item');
+  assert.ok(rows.every(row=>row.tag==='details'));
+  assert.equal(rows[0].open,false,'O item começa recolhido');
+  assert.equal(rows[1].open,true,'As etapas já ficam visíveis ao abrir o item');
   assert.deepEqual(rows.map(r=>r.children[0].children.map(c=>c.className)),
     [['criterion-label','criterion-score'],['criterion-label','criterion-score']]);
   assert.equal(rows[0].children[0].children[0].textContent,'Item (a)');
@@ -94,6 +94,12 @@ test('evidências compartilhadas por caminhos alternativos aparecem uma vez por 
   const criteria=walk(host).find(e=>e.className.split(' ').includes('tme-criteria'));
   const boxes=walk(criteria).filter(e=>e.className==='criterion-evidence');
   assert.equal(boxes.length,1,'A mesma obrigação não deve ser repetida em duas etapas');
+  const itemRow=walk(criteria).find(e=>e.className==='audit-criterion' && e.dataset.criterionId==='a');
+  const nestedRows=walk(itemRow).filter(e=>e.className==='audit-criterion' && e!==itemRow);
+  assert.equal(itemRow.open,false);
+  assert.ok(nestedRows.length>0 && nestedRows.every(e=>e.open),
+    'Um único clique no item deve revelar as decisões e evidências dos critérios');
+  assert.equal(walk(itemRow).filter(e=>e.className==='tme-correction-stages')[0].tag,'div');
   const reviews=walk(criteria).filter(e=>e.tag==='p' && e.textContent.includes('Pontos confirmados'));
   assert.equal(reviews.length,1,'O aviso de revisão deve aparecer uma vez no nível do item');
   assert.ok(!walk(criteria).some(e=>e.textContent==='Verificação matemática da evidência encontrada.'),
