@@ -103,10 +103,10 @@
   }
   function reserveDecisionSpace(host, decision, action) {
     // Use actual rendered heights so wrapped labels and safe-area padding remain covered.
-    const decisionHeight=Math.ceil(decision.getBoundingClientRect().height||0);
+    const decisionHeight=Math.ceil(decision?.getBoundingClientRect().height||0);
     const actionHeight=Math.ceil(action?.getBoundingClientRect().height||0);
-    if(decisionHeight) host.style.setProperty("--decision-clearance",`${decisionHeight}px`);
-    if(actionHeight) host.style.setProperty("--action-clearance",`${actionHeight}px`);
+    host.style.setProperty("--decision-clearance",`${decisionHeight}px`);
+    host.style.setProperty("--action-clearance",`${actionHeight}px`);
   }
   function attachPan(viewport, saved) {
     let start=null;
