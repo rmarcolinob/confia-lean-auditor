@@ -40,8 +40,14 @@ test('SPECIALIZED report renders item titles and points in independent cells', (
   root.ConfiaWorkspaceReport.render(data,host,{});
   const criteria = walk(host).find(e=>e.className.split(' ').includes('tme-criteria'));
   assert.ok(criteria,'TME styling must be scoped to its own criteria');
+  assert.equal(criteria.tag,'details','A pauta deve poder ser expandida e recolhida');
+  assert.equal(criteria.open,false,'Pauta inicialmente recolhida');
+  assert.equal(criteria.children[0].tag,'summary');
+  assert.match(criteria.children[0].textContent,/Critérios da pauta.*1 item/);
   const rows = walk(criteria).filter(e=>e.className==='audit-criterion');
   assert.equal(rows.length,2);
+  assert.ok(rows.every(row=>row.tag==='details' && row.open===false),
+    'Itens e etapas devem iniciar recolhidos, sem ocultar os registros de notas');
   assert.deepEqual(rows.map(r=>r.children[0].children.map(c=>c.className)),
     [['criterion-label','criterion-score'],['criterion-label','criterion-score']]);
   assert.equal(rows[0].children[0].children[0].textContent,'Item (a)');
@@ -55,4 +61,5 @@ test('SPECIALIZED CSS avoids the 18px text column and aligns grades', () => {
   assert.match(css,/\.tme-criteria \.audit-criterion > summary\s*\{\s*display:\s*grid;/);
   assert.match(css,/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+max-content\s+12px/);
   assert.match(css,/\.tme-criteria \.audit-criterion > summary \.criterion-score/);
+  assert.match(css,/\.tme-criteria > summary\s*\{/);
 });
