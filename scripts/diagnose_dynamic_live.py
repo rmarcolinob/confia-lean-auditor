@@ -71,6 +71,11 @@ def budget_report(data):
         remaining_reserve = max(Decimal(0), cap-reserved)
         can_semantic = ready and remaining_calls>0 and remaining_reserve>=next_semantic
         can_prep = ready and remaining_calls>0 and remaining_reserve>=next_preparation
+        # Pilot rubric with two semantic criteria: Grader + independent Reviewer.
+        # Deterministic checks can reduce this ceiling, but never assume that.
+        expected_calls = 4
+        can_two_criteria = (ready and remaining_calls >= expected_calls
+                            and remaining_reserve >= next_semantic * expected_calls)
         return dict(
             estado=("interrompido" if halted or stop_file else
                     "limite_atingido" if not can_semantic else "disponivel"),
@@ -83,6 +88,8 @@ def budget_report(data):
             proxima_chamada_preparacao_reserva_usd=str(next_preparation),
             pode_chamada_semantica=can_semantic,
             pode_chamada_preparacao=can_prep,
+            pode_ensaio_dynamic_2criterios_sem_preparacao_ia=can_two_criteria,
+            reserva_pior_caso_ensaio_2criterios_usd=str(next_semantic * expected_calls),
             chamadas_por_grupo=dict(groups),
             chamadas_por_modelo=dict(models),
             respostas_recebidas=counts["response"],
