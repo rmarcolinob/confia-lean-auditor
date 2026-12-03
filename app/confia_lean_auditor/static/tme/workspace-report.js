@@ -190,6 +190,8 @@
     );
     if(reconciliation)summary.append(n("p",
       "Sugestão reconciliada · Primeira análise preservada: "+fmt(data.score)+" / "+fmt(data.max_score)));
+    if((data.analysis?.provenance?.llm_used===true)||(data.decisions||[]).some(d=>d.semantic_trace))
+      summary.append(n("p","Avaliação semântica pela rubrica · sem certificação formal.","quiet-label"));
     summary.append(n("p","A nota final é uma decisão do avaliador."));
     report.append(summary);
 
