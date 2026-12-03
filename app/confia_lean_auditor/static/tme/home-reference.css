@@ -741,6 +741,10 @@ body[data-view="home"] :is(.home-engine,.home-action,.home-bottom-nav button):fo
   body[data-view="home"] .home-text-button { font-size: 12px; }
   body[data-view="home"] .home-count { font-size: 12px; padding: 3px 7px; }
 }
+/* Compact phones: keep the actual logo and profile usable without clipping. */
+@media (max-width: 520px) {
+  body[data-view="home"] .home-brand span { display: none; }
+}
 @media (max-width: 389px) {
   body[data-view="home"] .home-brand span { display: none; }
   body[data-view="home"] .home-primary-copy strong { font-size: 21px; }
