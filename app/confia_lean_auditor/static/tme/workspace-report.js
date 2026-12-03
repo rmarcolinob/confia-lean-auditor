@@ -77,7 +77,11 @@
       const shown=displayed||new Set();
       const row=n("details",null,"audit-criterion");row.open=!top;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
-      const label=top?`Item (${decision.item_id})`:rules[decision.item_id]?.description || "Etapa da correção";
+      const label=top?`Item (${decision.item_id})`:
+        rules[decision.item_id]?.description ||
+        (decision.obligations?.length===1
+          ?title(decision.obligations[0].obligation_id)
+          :`Critério de ${fmt(decision.max_points)} ${Number(decision.max_points)===1?"ponto":"pontos"}`);
       const points=decision.status==="decided"&&decision.points_awarded!=null
         ?`${fmt(decision.points_awarded)} / ${fmt(decision.max_points)}`
         :`Intervalo ${fmt(decision.known_points)}–${fmt(decision.possible_points)} / ${fmt(decision.max_points)} · pendente`;
@@ -89,7 +93,15 @@
       const stages=top?n("div",null,"tme-correction-stages"):null;
       const target=stages||row;
       const selected=decision.selected_method_path || decision.selected_band;
-      const children=selected?(decision.children||[]).filter(c=>c.item_id===selected):(decision.children||[]);
+      const allChildren=decision.children||[];
+      // A selected partial-credit band is not proof that the other paths are
+      // resolved. Show all alternatives while uncertainty remains; place
+      // the earned band first and present shared evidence only once.
+      const children=!selected?allChildren
+        :decision.status==="decided"
+          ?allChildren.filter(c=>c.item_id===selected)
+          :[...allChildren.filter(c=>c.item_id===selected),
+            ...allChildren.filter(c=>c.item_id!==selected)];
       // Intermediate decisions have the same accumulated evidence as their
       // children. Display the individual evidence at the leaves, not again
       // at every level of the scoring tree.
