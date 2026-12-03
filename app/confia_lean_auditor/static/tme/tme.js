@@ -1143,6 +1143,11 @@
       box.append(note("Conclua a revisão independente e a reconciliação corrente antes de homologar a sugestão."));return box;
     }
     if(scopedItemId)box.append(note(`Decisão exclusiva do item (${scopedItemId}); a nota total da questão permanece independente. ${scopedItem?.needs_review?"Conferência humana recomendada.":""}`));
+    const unresolvedSpecialized=!c.dynamic_context && run?.result?.schema_version==="tme-audit-result.v1"
+      && (scopedItemId?scopedScore===null:run.result.score==null);
+    if(unresolvedSpecialized)box.append(note(
+      "Não há sugestão automática definitiva neste escopo. Para concluir, o professor deve informar a pontuação final e justificar a adjudicação. Os pontos confirmados não são automaticamente a nota final."
+    ));
     const form = node("form"), controls = {}, extras = node("details", undefined, "decision-observation"); extras.open = Boolean(saved.observationOpen);
     const observationFields = node("div", undefined, "observation-fields");
     extras.append(node("summary", "Adicionar observação"), observationFields); extras.addEventListener("toggle", () => { saved.observationOpen = extras.open; });
@@ -1158,9 +1163,9 @@
     const validateReason = () => {
       const value=expected();
       const differs=suggestionEligible && value!==null && controls.final.value!=="" && Number(controls.final.value)!==value;
-      const manualItem=Boolean(scopedItemId&&value===null&&controls.final.value!=="");
-      controls.reason.required=differs||manualItem;
-      if(differs||manualItem)reveal();
+      const manualTME=Boolean(unresolvedSpecialized&&value===null&&controls.final.value!=="");
+      controls.reason.required=differs||manualTME;
+      if(differs||manualTME)reveal();
     };
     for (const [name, label] of [["max", "Pontuação máxima"], ["final", "Pontuação final"], ["feedback", "Justificativa / devolutiva"], ["reason", "Motivo para divergir da sugestão"]]) {
       const input = node(["max", "final"].includes(name) ? "input" : "textarea"); controls[name] = input; input.name = name; if(name==="final") input.placeholder="—";
@@ -1182,7 +1187,7 @@
       if (!controls.final.reportValidity()) return;
       if (Number(controls.final.value) > Number(controls.max.value)) { error.textContent = "A pontuação final não pode superar a máxima."; return; }
       validateReason();
-      if (controls.reason.required && !controls.reason.value.trim()) { reveal(); controls.reason.focus(); controls.reason.scrollIntoView({block:"center"}); error.textContent="Informe o motivo para divergir da sugestão ConfIA."; return; }
+      if (controls.reason.required && !controls.reason.value.trim()) { reveal(); controls.reason.focus(); controls.reason.scrollIntoView({block:"center"}); error.textContent=unresolvedSpecialized?"Justifique a pontuação definida pelo professor para este escopo indeterminado.":"Informe o motivo para divergir da sugestão ConfIA."; return; }
       if (!saved.history?.revisions.length) { error.textContent="Reconheça a solução para vincular a decisão à transcrição preservada."; return; }
       state.busy = true; submit.disabled = true; use.disabled = true; adjust.disabled=true;
       try {
