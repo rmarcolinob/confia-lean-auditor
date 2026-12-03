@@ -303,6 +303,62 @@ def carry_records(coherence="supported"):
             evidence("coherence", coherence, conditional_on=context)]
 
 
+def test_carry_forward_explicit_absence_of_adoption_rules_out_false_alternative():
+    """A verified not-adopted claim denies credit; no conditional context exists."""
+    result = evaluate(
+        carry_config(),
+        evidence("prior", "refuted", evidence_refs=("result:wrong",)),
+        evidence("absolute", "refuted"),
+        evidence("adoption", "refuted"),
+    )
+    later = result.items[1]
+    assert later.status == "decided"
+    assert later.known_points == later.possible_points == later.points_awarded == 0
+    assert "adoption" in later.unsatisfied_obligations
+    assert not later.carry_forward_applied
+    assert result.score == 0
+
+
+@pytest.mark.parametrize("status", ["indeterminate", "technical_error"])
+def test_carry_forward_unresolved_adoption_still_does_not_become_false(status):
+    result = evaluate(
+        carry_config(),
+        evidence("prior", "refuted", evidence_refs=("result:wrong",)),
+        evidence("absolute", "refuted"),
+        evidence("adoption", status),
+    )
+    later = result.items[1]
+    assert later.status == status
+    assert later.possible_points == 2
+    assert later.needs_review
+    assert not later.carry_forward_applied
+
+
+def test_carry_forward_unattributed_negative_adoption_keeps_uncertainty():
+    result = evaluate(
+        carry_config(),
+        evidence("prior", "refuted", evidence_refs=("result:wrong",)),
+        evidence("absolute", "refuted"),
+        evidence("adoption", "refuted", attributable_to_student=False),
+    )
+    assert result.items[1].status == "indeterminate"
+    assert result.items[1].possible_points == 2
+
+
+def test_carry_forward_unbound_conditional_negative_cannot_bypass_provenance():
+    context = ConditionalContext(
+        rule_id="other", prior_obligation_id="prior",
+        adopted_result_ref="unrelated")
+    result = evaluate(
+        carry_config(),
+        evidence("prior", "refuted", evidence_refs=("result:wrong",)),
+        evidence("absolute", "refuted"),
+        evidence("adoption", "refuted", conditional_on=context),
+    )
+    assert result.items[1].status == "indeterminate"
+    assert result.items[1].possible_points == 2
+
+
 def test_carry_forward_preserves_prior_error_without_second_penalty():
     result = evaluate(carry_config(), *carry_records())
     assert [i.points_awarded for i in result.items] == [0, 2]
