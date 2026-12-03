@@ -1152,7 +1152,7 @@
     if(unresolvedSpecialized)box.append(note(
       "Não há sugestão automática definitiva neste escopo. Para concluir, o professor deve informar a pontuação final e justificar a adjudicação. Os pontos confirmados não são automaticamente a nota final."
     ));
-    const form = node("form"), controls = {}, extras = node("details", undefined, "decision-observation"); extras.open = Boolean(saved.observationOpen);
+    const form = node("form"), controls = {}, scoreRow = node("div", undefined, "decision-score-row"), extras = node("details", undefined, "decision-observation"); extras.open = Boolean(saved.observationOpen);
     const observationFields = node("div", undefined, "observation-fields");
     extras.append(node("summary", "Adicionar observação"), observationFields); extras.addEventListener("toggle", () => { saved.observationOpen = extras.open; });
     const expected = () => scopedItemId
@@ -1177,13 +1177,17 @@
       else input.maxLength=name==="reason"?2000:10000;
       input.value = saved.draft[name] ?? (name === "max" ? String(scopedItem?.max_points??run?.result?.max_score??10) : "");
       input.addEventListener("input", () => { saved.draft[name] = input.value; validateReason(); });
-      (name === "final" ? form : observationFields).appendChild(field(label, input));
+      (name === "final" ? scoreRow : observationFields).appendChild(field(label, input));
     }
     if(reconciliation){controls.max.readOnly=true;controls.max.value=String(reconciliation.max_score);}
     if(scopedItem){controls.max.readOnly=true;controls.max.value=String(scopedItem.max_points);}
     validateReason();
     const use = btn("Usar sugestão", () => { if (expected() != null) { controls.final.value = String(expected()); saved.draft.final = controls.final.value; validateReason(); controls.final.focus(); } }, "secondary"); use.disabled = state.busy || expected()===null;
     const adjust = btn("Ajustar", () => { reveal(); controls.final.focus(); box.scrollIntoView({block:"center",behavior:"smooth"}); }, "secondary ghost"); saved.adjustDecision=()=>adjust.click();
+    // Grade and shortcuts form one responsive line; only the visual
+    // grouping changes. Decision validation and server payload stay intact.
+    const scoreButtons = node("div", undefined, "decision-score-buttons");
+    scoreButtons.append(use, adjust); scoreRow.append(scoreButtons);
     const error = note(""); error.classList.add("decision-error");
     const submit = btn("Finalizar correção", async () => {
       if (state.busy) return;
@@ -1203,7 +1207,7 @@
       if (saved.decision && state.current === c && state.view === "workspace") await renderCorrection();
     }, run ? "" : "secondary"); submit.disabled = state.busy; adjust.disabled=state.busy;
     saved.submitDecision=()=>{box.scrollIntoView({block:"center",behavior:"smooth"});return submit.click();};
-    form.addEventListener("submit", event => { event.preventDefault(); submit.click(); }); form.append(use, adjust, extras, submit, error); box.appendChild(form); return box;
+    form.addEventListener("submit", event => { event.preventDefault(); submit.click(); }); form.append(scoreRow, extras, submit, error); box.appendChild(form); return box;
   }
   fullExam=window.ConfiaFullExam?.create({node,btn,api,post,show,openExam,openQuestion:openExamQuestion,legacy:newLegacyCase,setBusy:value=>{state.busy=value;}});
   if(document.body)document.body.dataset.tmeShell="modern";
