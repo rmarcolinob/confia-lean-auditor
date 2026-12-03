@@ -41,7 +41,7 @@ async function screen({existing=null,failure=false}={}){
    return reply(options.body?review:(review?[review]:[]));
   }
   if(url.endsWith('/reconciliations')){
-   if(options.body)reconciliation={reconciliation:{reconciled_suggested_score:null,review_required:true,criteria:[],review_reasons:[],policy_profile:'SCHOOL_EXAM'},stale:false};
+   if(options.body)reconciliation={reconciliation:{reconciliation_id:'drec_'+'f'.repeat(64),reconciled_suggested_score:null,review_required:true,criteria:[],review_reasons:[],policy_profile:'SCHOOL_EXAM'},stale:false};
    return reply(options.body?reconciliation:(reconciliation?[reconciliation]:[]));
   }
   if(url===`/dynamic/attempts/${cid}/policy`)return reply({policy_profile:'SCHOOL_EXAM'});
