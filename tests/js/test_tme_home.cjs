@@ -18,7 +18,11 @@ test('Home requests one aggregate without fetching case lists or artifacts',asyn
   assert.equal(ui.root.dataset.view,'home'); assert.match(text(ui.root),/Olá, professor!.*Vamos continuar\?/);
   assert.deepEqual(ui.calls.map(c=>c.url).sort(),['/auth/me','/tme/home-summary?period=today']);
   assert.equal(walk(ui.root).filter(n=>n.tag==='table'||n.tag==='img'||n.tag==='textarea').length,0);
-  assert.doesNotMatch(text(ui.root),/AuditRun|RecognitionRun|Lean|rubrica|hash|JSON/);
+  assert.doesNotMatch(text(ui.root),/AuditRun|RecognitionRun|Lean|hash|JSON/);
+  assert.match(text(ui.root),/Corrigir com SPECIALIZED/);
+  assert.match(text(ui.root),/Corrigir com DYNAMIC/);
+  assert.equal(walk(ui.root).filter(n=>n.className==='home-engine home-engine-specialized').length,1);
+  assert.equal(walk(ui.root).filter(n=>n.className==='home-engine home-engine-dynamic').length,1);
   assert.equal(find(ui,'home-primary').disabled,false);
 });
 
@@ -76,7 +80,7 @@ test('aggregate error has safe text, retry and usable quick actions',async()=>{
   assert.equal(find(ui,'home-primary').disabled,true);
   await ui.click('Tentar novamente'); await flush();
   assert.equal(ui.calls.filter(c=>c.url.startsWith('/tme/home-summary')).length,2);
-  assert.ok(button(ui,'Ver fila')); assert.equal(ui.calls.filter(c=>/audits|transcriptions|submission/.test(c.url)).length,0);
+  assert.ok(button(ui,'Correções e revisões')); assert.equal(ui.calls.filter(c=>/audits|transcriptions|submission/.test(c.url)).length,0);
   await button(ui,'Nova correção').click(); assert.equal(ui.root.dataset.view,'new');
 });
 
@@ -84,7 +88,7 @@ test('quick actions and bottom navigation preserve existing flows',async()=>{
   const ui=await pilot({startHome:true});
   const bottom=ui.shell['home-bottom-nav'];
   assert.deepEqual(bottom.children.map(n=>n.dataset.view),['home','cases','new','results']);
-  for(const [label,view] of [['Nova correção','new'],['Ver fila','cases'],['Resultados','results']]) {
+  for(const [label,view] of [['Corrigir com SPECIALIZED','new'],['Correções e revisões','cases'],['Resultados e devolutivas','results']]) {
     await button(ui,label).click(); await flush(); assert.equal(ui.root.dataset.view,view);
     await bottom.children[0].click(); await flush(); assert.equal(ui.root.dataset.view,'home');
   }
@@ -128,4 +132,51 @@ test('progress cards open the existing queue once and retain readable progress s
   assert.equal(ui.root.dataset.view,'cases');
   assert.equal(ui.calls.filter(c=>c.url.startsWith('/tme/cases?')&&c.url.includes('exam=prova-2')).length,1);
   assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0);
+});
+
+
+test('reference dashboard keeps both grading engines as real routes, not demonstration cards',async()=>{
+  const ui=await pilot({startHome:true,homeSummary:summary()});
+  const all=walk(ui.root),engines=all.filter(n=>n.className.startsWith('home-engine home-engine-'));
+  assert.deepEqual(engines.map(n=>n.dataset.mode),['specialized','dynamic']);
+  const requests=ui.calls.length;
+  await engines[0].click(); await flush();
+  assert.equal(ui.root.dataset.view,'new');
+  assert.match(ui.window.history.url,/mode=specialized/);
+  await ui.shell['home-bottom-nav'].children[0].click(); await flush();
+  assert.equal(ui.root.dataset.view,'home');
+  const dynamic=walk(ui.root).find(n=>n.className==='home-engine home-engine-dynamic');
+  await dynamic.click(); await flush();
+  assert.equal(ui.root.dataset.view,'new');
+  assert.match(ui.window.history.url,/mode=dynamic/);
+  assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0,
+    'Only navigation and reads are allowed when selecting an engine');
+});
+
+test('reference operational cards keep accessible real destinations and wording',async()=>{
+  const ui=await pilot({startHome:true,homeSummary:summary()});
+  const actions=walk(ui.root).filter(n=>n.className==='home-action');
+  assert.deepEqual(actions.map(n=>n.dataset.action),['teacher-exams','cases','results']);
+  assert.equal(actions[0].tag,'a');
+  assert.equal(actions[0].href,'/#teacher/exams');
+  assert.equal(actions[0].attributes.href,'/#teacher/exams');
+  assert.match(text(actions[0]),/Atividades, listas e provas/);
+  assert.match(text(actions[1]),/Correções e revisões/);
+  assert.match(text(actions[2]),/Resultados e devolutivas/);
+  assert.match(text(ui.root),/Visão geral das correções/);
+  assert.equal(ui.calls.filter(c=>c.url.startsWith('/tme/home-summary')).length,1);
+});
+
+test('reference theme is isolated to home and preserves mobile bottom navigation',()=>{
+  const css=fs.readFileSync('app/confia_lean_auditor/static/tme/home-reference.css','utf8');
+  const html=fs.readFileSync('app/confia_lean_auditor/static/tme/index.html','utf8');
+  assert.match(html,/home-reference\.css\?v=teacher-reference-20261203/);
+  assert.match(html,/Área do professor \/ Correção assistida/);
+  assert.match(css,/body\[data-view="home"\] \.home-engines/);
+  assert.match(css,/body\[data-view="home"\] \.home-metrics/);
+  assert.match(css,/@media \(max-width: 767px\)/);
+  assert.match(css,/env\(safe-area-inset-bottom\)/);
+  assert.match(css,/prefers-reduced-motion/);
+  assert.doesNotMatch(css,/\[data-view="workspace"\]/);
+  assert.match(css,/home-ribbons\.svg/);
 });
