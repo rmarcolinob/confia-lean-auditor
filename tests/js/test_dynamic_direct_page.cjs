@@ -1,6 +1,7 @@
 // Synthetic transport/state responses only; these tests do not evaluate mathematics.
 const test=require('node:test'),assert=require('node:assert/strict');
 const {pilot,walk,text}=require('./tme-dom.cjs');
+const {flush}=require('./capture-dom.cjs');
 const pid='dyn_'+'d'.repeat(32),cid='case_'+'a'.repeat(32),reply=data=>({ok:true,json:async()=>data});
 const field=(ui,label)=>walk(ui.root).find(n=>n.attributes['aria-label']===label);
 const button=(ui,label)=>walk(ui.root).find(n=>n.tag==='button'&&n.textContent===label);
@@ -65,6 +66,10 @@ test('digital DYNAMIC executes shared pipeline and opens the shared workspace',a
  const {ui,writes}=await screen();draft(ui);await approve(ui);await ui.click('Solução já digital');fill(ui,'Solução já digital','x=5');
  const check=field(ui,'Confirmo o texto da solução');check.checked=true;check.handlers.change();assert(!button(ui,'Corrigir solução').disabled);
  await walk(ui.root).find(n=>n.tag==='form').handlers.submit({preventDefault(){}});
+ // The real onOpen callback navigates asynchronously after persisting the run.
+ // Wait for the workspace fetch/render, not merely the form submit promise.
+ await flush();
+ await flush();
  assert.equal(ui.root.dataset.view,'workspace');
  assert.match(ui.window.history.url,new RegExp('case_id='+cid));
  assert(!/Não foi possível carregar esta etapa/.test(text(ui.root)));
