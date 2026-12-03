@@ -28,6 +28,8 @@ USD_PER_MILLION = {
 }
 CAP_USD = Decimal("10.00")
 MAX_CALLS = 40
+EXTENDED_CAP_USD = Decimal("25.00")
+EXTENDED_MAX_CALLS = 100
 MAX_BODY_BYTES = 65536
 MAX_INPUT_RESERVE = 100000
 SEMANTIC_FORMATS = {"rubric_decision", "dynamic_credit_decision"}
@@ -43,13 +45,15 @@ class DemoBudgetError(RuntimeError):
 
 
 class LiveBudget:
-    def __init__(self, folder):
+    def __init__(self, folder, *, authorize_extension=False):
         self.folder = Path(folder)
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.ledger = self.folder / "provider-ledger.jsonl"
         self.lock = threading.Lock()
         self.calls = 0
         self.reserved = Decimal("0")
+        self.cap_usd = CAP_USD
+        self.max_calls = MAX_CALLS
         self.halted = False
         if self.ledger.exists():
             entries = [json.loads(line) for line in self.ledger.read_text().splitlines()]
@@ -61,6 +65,12 @@ class LiveBudget:
                     self.reserved += Decimal(entry["reserved_usd"])
                 elif entry.get("kind") == "halted":
                     self.halted = True
+                elif entry.get("kind") == "budget_extension":
+                    if (entry.get("cap_usd") != str(EXTENDED_CAP_USD)
+                            or entry.get("max_calls") != EXTENDED_MAX_CALLS):
+                        raise DemoBudgetError("Extensão do ledger inválida.")
+                    self.cap_usd = EXTENDED_CAP_USD
+                    self.max_calls = EXTENDED_MAX_CALLS
         else:
             fd = os.open(str(self.ledger), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as out:
@@ -68,6 +78,16 @@ class LiveBudget:
                     max_calls=MAX_CALLS, semantic_model=MODEL_SEMANTIC,
                     preparation_model=MODEL_PREPARATION,
                     reservation_basis="project-historical-2026-11-not-a-billing-cap")) + "\n")
+        if authorize_extension and self.cap_usd != EXTENDED_CAP_USD:
+            if self.halted or (self.folder / "STOP").exists():
+                raise DemoBudgetError("Ensaio interrompido: revise a causa antes de autorizar mais chamadas.")
+            # Explicit CLI authorization is durable. Never erase/reset
+            # previous reservations or attempts.
+            self.record(kind="budget_extension", cap_usd=str(EXTENDED_CAP_USD),
+                        max_calls=EXTENDED_MAX_CALLS,
+                        reason="explicit_operator_cli_authorization")
+            self.cap_usd = EXTENDED_CAP_USD
+            self.max_calls = EXTENDED_MAX_CALLS
 
     def record(self, **fields):
         entry = dict(at=utc(), **fields)
@@ -115,7 +135,7 @@ class LiveBudget:
                 input_rate, output_rate = USD_PER_MILLION[model]
                 reserve = (Decimal(MAX_INPUT_RESERVE) * input_rate
                            + Decimal(output) * output_rate) / Decimal(1000000)
-                if self.calls >= MAX_CALLS or self.reserved + reserve > CAP_USD:
+                if self.calls >= self.max_calls or self.reserved + reserve > self.cap_usd:
                     raise DemoBudgetError("Limite de chamadas/reserva atingido.")
                 self.calls += 1
                 self.reserved += reserve
@@ -218,14 +238,19 @@ def main():
     parser.add_argument("--serve", action="store_true",
                         help="Executar servidor live com limite de inferências.")
     parser.add_argument("--port", type=int, default=8890)
+    parser.add_argument("--authorize-extended-run", action="store_true",
+                        help="Autorizar explicitamente até 100 chamadas e US$ 25 de reserva total, preservando o ledger.")
     args = parser.parse_args()
+    if args.authorize_extended_run and not args.serve:
+        parser.error("A extensão precisa ser autorizada junto com --serve.")
     configure()
     creds = account()
     from confia_lean_auditor.main import app
     preflight(app, creds)
     if not args.serve:
         return
-    gate = LiveBudget(DATA / "budget-control")
+    gate = LiveBudget(DATA / "budget-control",
+                      authorize_extension=args.authorize_extended_run)
     import httpx
     import uvicorn
     original = httpx.Client.send
@@ -234,7 +259,7 @@ def main():
     print("Login:", creds["login"], "Senha local:", creds["password"], flush=True)
     print("SPECIALIZED: Lean + Semantic B; DYNAMIC: Grader + Reviewer + Reconciliation.", flush=True)
     print("Preparação DYNAMIC por IA habilitada. Captura manuscrita do percurso direto ainda depende da integração do Luis.", flush=True)
-    print("Limite operacional: até", MAX_CALLS, "chamadas; reserva máxima US$", CAP_USD, flush=True)
+    print("Limite operacional: até", gate.max_calls, "chamadas; reserva máxima US$", gate.cap_usd, flush=True)
     print("Registros de chamadas:", gate.ledger, flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, workers=1)
 
