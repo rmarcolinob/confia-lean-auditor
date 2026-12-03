@@ -611,16 +611,63 @@ form[aria-label="Adjudicação humana por critério"] button {
 }
 
 
-/* DEC10: compact evaluator grade and nested SPECIALIZED steps */
+/* DEC10: grade and actions share one line in the analysis column. */
 #app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar
-  > form > label > input[name="final"] {
+  > form > .decision-score-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 10px;
+  row-gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+#app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar
+  .decision-score-row > label {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 112px;
+  width: 112px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar
+  .decision-score-row > label > input[name="final"] {
   display: block;
   width: 112px;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
+  margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
+#app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar
+  .decision-score-buttons {
+  display: flex;
+  flex: 1 1 180px;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+#app[data-view="workspace"] .analysis-column.analysis-with-decision > .decision-bar
+  .decision-score-buttons > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+/* On narrow phones the two actions wrap together, not individually. */
+/* DEC10: nested SPECIALIZED steps */
 #app[data-view="workspace"] .tme-criteria .tme-correction-stages {
   margin: 6px 0 10px 12px;
   padding: 0 0 0 12px;
