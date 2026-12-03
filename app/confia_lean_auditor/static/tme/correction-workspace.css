@@ -715,3 +715,58 @@ form[aria-label="Adjudicação humana por critério"] button {
 @media (max-width: 500px) {
   .tme-p2-diagram { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
+
+
+/* DYNAMIC uses the same compact grade/criterion hierarchy as SPECIALIZED.
+   The project palette, spacing tokens, and separate human decision stay intact. */
+#app[data-view="workspace"] .dynamic-criteria .audit-criterion > summary .criterion-label {
+  font-size: var(--confia-font-body);
+  line-height: 1.45;
+  font-weight: 600;
+}
+#app[data-view="workspace"] .dynamic-criteria .dynamic-criterion-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#app[data-view="workspace"] .dynamic-criteria .criterion-description-text {
+  margin: 0 0 8px;
+  font-size: var(--confia-font-body);
+  line-height: 1.5;
+}
+#app[data-view="workspace"] .dynamic-criteria .criterion-outcome {
+  margin: 4px 0;
+  font-weight: 600;
+}
+#app[data-view="workspace"] .dynamic-criteria .criterion-note,
+#app[data-view="workspace"] .dynamic-criteria .criterion-review-note {
+  margin: 5px 0 9px;
+  line-height: 1.55;
+}
+#app[data-view="workspace"] .dynamic-criteria .criterion-review-line {
+  margin: 8px 0 4px;
+  font-size: var(--confia-font-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--confia-navy);
+}
+#app[data-view="workspace"] .dynamic-audit-details > summary {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px 4px;
+  color: var(--confia-navy);
+  font-size: var(--confia-font-body);
+  font-weight: 650;
+}
+#app[data-view="workspace"] .dynamic-audit-details :is(.independent-review,.dynamic-reconciliation) {
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--confia-border);
+}
+#app[data-view="workspace"] .dynamic-audit-details > :is(.dynamic-audit-warnings,.dynamic-evidence-trace) {
+  padding: 8px 0;
+}
+#app[data-view="workspace"] .dynamic-audit-details .evidence-quote {
+  overflow-wrap: anywhere;
+}
