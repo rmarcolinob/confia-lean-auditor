@@ -93,3 +93,26 @@ test('o painel de posições não aparece nos itens (b) ou (c)',async()=>{
   const ui=await screen('b');
   assert.equal(find(ui,'Transcrição estruturada do desenho P2(a)').hidden,true);
 });
+
+
+test('desenho isolado confirmado não exige texto matemático inventado',async()=>{
+  const ui=await screen();
+  const values={center:5,A:1,E:9,B:2,F:8,C:3,G:7,D:4,H:6};
+  for(const [key,value] of Object.entries(values)){
+    const input=find(ui,'Posição do desenho '+key);
+    input.value=String(value);input.handlers.input();
+  }
+  assert.equal(find(ui,'Solução já digital').value,'');
+  const diagram=find(ui,'Conferi cada número do desenho com o original do aluno');
+  diagram.checked=true;diagram.handlers.change();
+  const confirmation=find(ui,'Confirmo o texto da solução');
+  confirmation.checked=true;confirmation.handlers.change();
+  assert.equal(button(ui).disabled,false);
+  await walk(ui.root).find(e=>e.tag==='form').handlers.submit({preventDefault(){}});
+  const call=ui.calls.find(c=>c.url==='/tme/direct-solutions');
+  assert.ok(call);
+  const payload=JSON.parse(call.options.body);
+  assert.equal(payload.solution,' ');
+  assert.equal(payload.tme_diagrams[0].state.center,5);
+  assert.equal(Object.keys(payload.tme_diagrams[0].state.positions).length,8);
+});
