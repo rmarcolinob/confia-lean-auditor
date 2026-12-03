@@ -16,7 +16,11 @@
     home: '<path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/>', user: '<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
     play: '<path d="m9 5 11 7-11 7z"/>', camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>', tablet: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
-    alert: '<path d="m12 3 10 18H2zM12 9v5M12 17h.01"/>', chevron: '<path d="m9 6 6 6-6 6"/>'
+    alert: '<path d="m12 3 10 18H2zM12 9v5M12 17h.01"/>', chevron: '<path d="m9 6 6 6-6 6"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+    clipboard: '<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 11h6M9 15h6"/>',
+    cubes: '<path d="m12 2 5 3v6l-5 3-5-3V5l5-3Zm0 0v6m-5-3 5 3 5-3M7 11l-5 3v6l5 3 5-3v-6l-5-3Zm0 0v6m-5-3 5 3 5-3m5-6 5 3v6l5 3 5-3v-6l-5-3Zm5 6v6m-5-9 5 3 5-3"/>',
+    sparkles: '<path d="m15 2 1.8 4.8L22 9l-5.2 2.2L15 16l-1.8-4.8L8 9l5.2-2.2L15 2ZM5.5 13l1.4 3.6L10.5 18l-3.6 1.4L5.5 23l-1.4-3.6L.5 18l3.6-1.4L5.5 13Z"/>'
   };
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
   function icon(name) { const n = el('span', null, 'home-icon'); n.setAttribute('aria-hidden', 'true'); n.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name] || paths.document}</svg>`; return n; }
@@ -25,13 +29,45 @@
   function PrimaryCorrectionCTA(cases, open, state) {
     const next = cases[0], n = button(null, () => next && open(next.case_id), 'home-primary');
     n.disabled = state !== 'success' || !next;
-    const copy = el('span', null, 'home-primary-copy'); copy.append(el('strong', 'Corrigir próxima'), el('span', state === 'loading' ? 'Carregando sua fila…' : next ? 'Receba a próxima questão da\u00a0fila' : state === 'error' ? 'Sua fila está indisponível' : 'Nenhuma correção pendente'));
+    const copy = el('span', null, 'home-primary-copy'); copy.append(el('strong', 'Corrigir próxima'), el('span', state === 'loading' ? 'Carregando sua fila…' : next ? 'Receba a próxima questão da fila.' : state === 'error' ? 'Sua fila está indisponível' : 'Nenhuma correção pendente'));
     const arrow = el('span', null, 'home-primary-arrow'); arrow.append(icon('arrow')); n.append(icon('document'), copy, arrow); return n;
+  }
+  function CorrectionEngines(navigate) {
+    const section=el('section',null,'home-engines');
+    section.setAttribute('aria-label','Escolha o motor de correção');
+    for(const [mode,label,caption,glyph] of [
+      ['specialized','Corrigir com SPECIALIZED','Questões preparadas · ITA, TME² e catálogo','cubes'],
+      ['dynamic','Corrigir com DYNAMIC','Questões inéditas · rubricas e correção','sparkles']
+    ]) {
+      const card=button(null,()=>navigate('new',{mode}),'home-engine home-engine-'+mode);
+      card.dataset.mode=mode;
+      card.setAttribute('aria-label',label+'. '+caption);
+      const pictogram=el('span',null,'home-engine-icon');pictogram.append(icon(glyph));
+      const copy=el('span',null,'home-engine-copy');
+      copy.append(el('strong',label),el('span',caption));
+      card.append(pictogram,el('span',null,'home-engine-divider'),copy,icon('chevron'));
+      section.append(card);
+    }
+    return section;
   }
   function QuickActions(navigate, entries) {
     const n = el('nav', null, 'home-quick'); n.setAttribute('aria-label', 'Atalhos da Home');
-    for (const [view, label, caption, glyph] of (entries || [['new','Nova correção','Buscar por código da prova','plus'],['cases','Ver fila','Visualizar e filtrar correções','list'],['results','Resultados','Acompanhar desempenho','chart']])) {
-      const b = button(null, () => navigate(view), 'home-action'); b.dataset.action = view; b.append(icon(glyph), el('strong',label), el('span',caption,'home-action-caption'), icon('chevron')); n.append(b);
+    const defaults=[
+      ['teacher-exams','Atividades, listas e provas','Preparar e acompanhar as atividades','clipboard'],
+      ['cases','Correções e revisões','Acompanhar a fila de soluções','check'],
+      ['results','Resultados e devolutivas','Consultar as correções realizadas','chart']
+    ];
+    for (const [view,label,caption,glyph] of (entries||defaults)) {
+      // The full teacher assessment composer lives in the existing platform,
+      // not in the TME queue. Do not advertise a fake local preparation page.
+      const external=view==='teacher-exams';
+      const b=external?el('a',null,'home-action'):button(null,()=>navigate(view),'home-action');
+      if(external){b.href='/#teacher/exams';b.setAttribute('href',b.href);}
+      b.dataset.action=view;
+      const image=el('span',null,'home-action-icon');image.append(icon(glyph));
+      const copy=el('span',null,'home-action-copy');
+      copy.append(el('strong',label),el('span',caption,'home-action-caption'));
+      b.append(image,el('span',null,'home-action-divider'),copy,icon('chevron'));n.append(b);
     } return n;
   }
   function MetricCard(label, value, tone, glyph) { const n = el('div', null, `home-metric ${tone}`); n.append(icon(glyph), el('strong', value == null ? '—' : String(value)), el('span', label)); if (value == null) n.setAttribute('aria-label', `${label}: dado indisponível na fila`); return n; }
@@ -39,7 +75,7 @@
     const n = el('section', null, 'home-overview'), heading = el('div', null, 'home-section-heading');
     const select = el('select'); select.setAttribute('aria-label', 'Período de criação dos casos');
     for (const [value,label] of [['today','Hoje'],['7d','7 dias'],['30d','30 dias'],['all','Todo o período']]) { const o = el('option',label); o.value=value; select.append(o); } select.value=period; select.addEventListener('change',()=>change(select.value));
-    heading.append(el('h2','Visão geral'),change?select:el('span','Todo o período','home-footnote')); const grid=el('div',null,'home-metrics');
+    heading.append(el('h2','Visão geral das correções'),change?select:el('span','Todo o período','home-footnote')); const grid=el('div',null,'home-metrics');
     grid.append(MetricCard('Pendentes',values.pending,'blue','document'),MetricCard('Inconclusivas',values.inconclusive,'yellow','alert'),MetricCard('Finalizadas',values.finalized,'green','check'),MetricCard('Em andamento',values.in_progress,'rose','play'));
     n.append(heading,grid,el('p',period === 'today' ? 'Status atual dos casos criados hoje (Fortaleza).' : period === 'all' ? 'Status atual de todos os casos da sua fila.' : `Status atual dos casos criados nos últimos ${period === '7d' ? 7 : 30} dias (Fortaleza).`,'home-footnote'));
     return n;
@@ -96,9 +132,9 @@
   }
   function TmeHome({summary={counts:{pending:0,inconclusive:0,finalized:0,in_progress:0},priority_cases:[],exam_progress:[]}, state='success', period='today', changePeriod, navigate, open, retry, actions}) {
     const n=el('div',null,'tme-home'); n.dataset.state=state;
-    const hero=el('section',null,'home-hero'); hero.append(el('p','Olá, professor!','home-greeting'),el('h1','Vamos continuar?'),el('p','Acompanhe as correções de questões preparadas e inéditas em um só lugar.','home-intro'));
+    const hero=el('section',null,'home-hero'); hero.append(el('p','Olá, professor!','home-greeting'),el('h1','Vamos continuar?'),el('p','Acompanhe, corrija e analise soluções matemáticas com o apoio do ConfIA.','home-intro'));
     const banner=el('div',null,'home-banner'); banner.append(hero,PrimaryCorrectionCTA(summary.priority_cases,open,state),HeroIllustration());
-    n.append(banner,QuickActions(navigate, actions));
+    n.append(banner,CorrectionEngines(navigate),QuickActions(navigate,actions));
     if (state==='loading') {
       const skeleton=el('div',null,'home-loading'); skeleton.setAttribute('role','status'); skeleton.setAttribute('aria-label','Carregando visão geral, fila prioritária e progresso por prova');
       for(const [name,cls,gridClass,count] of [['Visão geral','home-overview','home-metrics',4],['Fila prioritária','home-priority','home-case-list',3],['Progresso por prova','home-progress','home-exams',2]]) {
@@ -113,7 +149,7 @@
     else n.append(OverviewMetrics(summary.counts,period,changePeriod),PriorityQueue(summary.priority_cases,navigate,open),ExamProgress(summary.exam_progress,navigate));
     return n;
   }
-  const api={QuickActions,HeroIllustration,icon,status,TmeHome,HomeHeader,MobileBottomNav,PriorityCaseRow,StatusPill,MetricCard,OverviewMetrics,PrimaryCorrectionCTA};
+  const api={QuickActions,CorrectionEngines,HeroIllustration,icon,status,TmeHome,HomeHeader,MobileBottomNav,PriorityCaseRow,StatusPill,MetricCard,OverviewMetrics,PrimaryCorrectionCTA};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   root.ConfiaTmeHome=api;
 })(typeof window==='undefined'?globalThis:window);
