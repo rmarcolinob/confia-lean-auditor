@@ -30,9 +30,10 @@ def test_p5_carry_forward_preserves_exact_c_d_fixture_and_complete_a_b():
 
 
 @pytest.mark.parametrize("problem", [1, 2, 3, 4])
-def test_no_carry_forward_demo_is_fabricated_for_other_problems(problem):
+@pytest.mark.parametrize("kind", ["carry-forward", "carry-forward-invalid"])
+def test_no_carry_forward_demo_is_fabricated_for_other_problems(problem, kind):
     with pytest.raises(ValueError, match="somente existe no P5"):
-        prepare(problem, "carry-forward")
+        prepare(problem, kind)
 
 
 @pytest.mark.parametrize("problem", [1, 2, 3, 4, 5])
@@ -45,3 +46,20 @@ def test_existing_examples_still_prepare_without_new_math(problem, kind):
         assert value.startswith("[a]\n")
     else:
         assert item in "abcd"
+
+
+def test_p5_incoherent_carry_forward_changes_only_the_mathematical_error():
+    scope, invalid = prepare(5, "carry-forward-invalid")
+    old_scope, valid = prepare(5, "carry-forward")
+    assert scope == old_scope == "complete"
+    assert invalid == valid.replace("cf_size_twos: 673+2=675",
+                                    "cf_size_twos: 673+2=676")
+    assert "threes_count: 673" in invalid
+    assert "cf_adopt_threes: 673" in invalid
+    expected = fixture_case(5, "d_cf_bad_arithmetic")
+    assert expected["points"] == 0
+    assert expected["solution"]["d"] in invalid
+
+
+def test_p5_valid_carry_forward_fixture_has_one_point():
+    assert fixture_case(5, "d_cf_valid")["points"] == 1
