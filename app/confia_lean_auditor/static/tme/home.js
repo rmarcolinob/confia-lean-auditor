@@ -20,6 +20,10 @@
     alert: '<path d="m12 3 10 18H2zM12 9v5M12 17h.01"/>', chevron: '<path d="m9 6 6 6-6 6"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
     clipboard: '<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 11h6M9 15h6"/>',
+    school: '<path d="M3 21V7l9-4 9 4v14M8 10h2m4 0h2M8 14h2m4 0h2M9 21v-4h6v4M3 21h18"/>',
+    users: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 6a3 3 0 0 1 0 6m2 8v-2a6 6 0 0 0-3-5.2"/>',
+    "file-text": '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h8"/>',
+    "log-out": '<path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9"/>',
     cubes: '<path d="m12 2 4.4 2.4v5L12 12 7.6 9.4v-5L12 2Zm-4.4 2.4L12 7l4.4-2.6M12 7v5M7.6 10.8 12 13.3v5.2L7.6 21l-4.4-2.5v-5.2l4.4-2.5Zm-4.4 2.5 4.4 2.6 4.4-2.6m-4.4 2.6V21m8.8-10.2 4.4 2.5v5.2L16.4 21 12 18.5v-5.2l4.4-2.5ZM12 13.3l4.4 2.6 4.4-2.6m-4.4 2.6V21"/>',
     sparkles: '<path d="m15 2 1.6 4.9L21.5 8.5l-4.9 1.6L15 15l-1.6-4.9L8.5 8.5l4.9-1.6L15 2ZM6 12l1.3 3.7L11 17l-3.7 1.3L6 22l-1.3-3.7L1 17l3.7-1.3L6 12Z"/>'
   };
@@ -112,7 +116,13 @@
     }
   }
   function HomeHeader() {
-    const avatar=document.querySelector('#evaluator-avatar'); if (avatar) { avatar.replaceChildren(icon('user')); }
+    const avatar=document.querySelector('#evaluator-avatar');
+    if (avatar) avatar.replaceChildren(icon('user'));
+    const menu=document.querySelector('.home-session-menu');
+    if (!menu?.querySelectorAll) return;
+    for (const entry of menu.querySelectorAll('[data-home-icon]')) {
+      if (!entry.querySelector('.home-icon')) entry.prepend(icon(entry.dataset.homeIcon));
+    }
   }
   function HeroIllustration() {
     const n = el('div', null, 'home-illustration'); n.setAttribute('aria-hidden', 'true');

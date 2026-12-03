@@ -38,11 +38,11 @@ body[data-view="home"] .home-header {
 body[data-view="home"] .home-header::after {
   content: "";
   position: absolute;
-  top: 23px;
+  top: 48px;
   right: 0;
-  width: min(26vw, 390px);
-  height: 175px;
-  background: url("/static/tme/home-ribbons.svg?v=teacher-home-refined-20261203") right top / 100% 100% no-repeat;
+  width: min(21vw, 300px);
+  height: 100px;
+  background: url("/static/tme/home-ribbons.svg?v=teacher-home-balanced-nav-20261203") right top / 100% 100% no-repeat;
   pointer-events: none;
   z-index: 0;
 }
@@ -76,13 +76,78 @@ body[data-view="home"] .home-avatar {
   flex: 0 0 auto;
 }
 body[data-view="home"] .home-avatar > summary {
-  background: #E9F3FF;
-  color: #064BA8;
+  background: transparent;
+  color: #142657;
   width: 48px;
   height: 48px;
 }
 body[data-view="home"] .home-avatar .home-icon { width: 27px; height: 27px; }
 body[data-view="home"] .home-session-menu { text-align: left; }
+
+/* Menu de perfil: mesma iconografia de traço da plataforma. */
+body[data-view="home"] .home-avatar .home-session-menu {
+  top: 54px;
+  right: 0;
+  z-index: 60;
+  width: min(318px, calc(100vw - 34px));
+  padding: 12px;
+  border: 1px solid #D6E1EE;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 16px 36px rgb(8 37 87 / 14%);
+}
+body[data-view="home"] .home-avatar .home-session-menu p {
+  margin: 0 0 8px;
+  padding: 4px 10px 12px;
+  color: #12265B;
+  font-size: 14px;
+  font-weight: 650;
+  border-bottom: 1px solid #E6ECF5;
+}
+body[data-view="home"] .home-session-menu nav { gap: 3px; }
+body[data-view="home"] .home-session-menu :is(a,button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 43px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: #142657;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+body[data-view="home"] .home-session-menu .home-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: #263F70;
+}
+body[data-view="home"] .home-session-menu #logout[hidden] { display: none; }
+body[data-view="home"] .home-avatar > summary {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+body[data-view="home"] .home-session-menu :is(a,button):focus-visible,
+body[data-view="home"] .home-avatar > summary:focus-visible,
+body[data-view="home"] .home-bottom-nav button:focus-visible {
+  background: #E8F3FF;
+  color: #0752AC;
+}
+@media (hover: hover) and (pointer: fine) {
+  body[data-view="home"] .home-bottom-nav button:hover:not(:disabled),
+  body[data-view="home"] .home-avatar > summary:hover,
+  body[data-view="home"] .home-session-menu :is(a,button):hover {
+    background: #E8F3FF;
+    color: #0752AC;
+  }
+}
+
 body[data-view="home"] .home-bottom-nav {
   display: flex;
   position: absolute;
@@ -109,30 +174,32 @@ body[data-view="home"] .home-bottom-nav button {
   gap: 10px;
   padding: 8px 13px;
   background: transparent;
-  color: #121F53;
+  color: #142657;
   font-size: 17px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   border: none;
   border-radius: 12px;
   box-shadow: none;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 body[data-view="home"] .home-bottom-nav button .home-icon {
-  width: 27px;
-  height: 27px;
+  width: 24px;
+  height: 24px;
+  color: inherit;
 }
 body[data-view="home"] .home-bottom-nav button[data-view="home"][aria-current="page"] {
-  background: #E5F1FF;
-  color: #0752AC;
-  font-weight: 700;
+  background: transparent;
+  color: #142657;
+  font-weight: 600;
 }
 body[data-view="home"] .home-bottom-nav button[data-view="new"],
 body[data-view="home"] .home-bottom-nav button[data-view="new"][aria-current="page"] {
-  min-width: 132px;
-  background: linear-gradient(118deg, #0780E8, #075DC9);
-  color: white;
-  border-radius: 10px;
-  box-shadow: 0 5px 13px rgb(8 103 217 / 13%);
+  min-width: 0;
+  background: transparent;
+  color: #142657;
+  border-radius: 12px;
+  box-shadow: none;
 }
 body[data-view="home"] .home-bottom-nav button[data-view="new"] .home-icon {
   width: 26px;
@@ -737,6 +804,25 @@ body[data-view="home"] :is(.home-engine,.home-action,.home-bottom-nav button):fo
   body[data-view="home"] :is(.home-priority,.home-progress) .home-section-heading h2 { font-size: 21px; }
   body[data-view="home"] .home-text-button { font-size: 12px; }
   body[data-view="home"] .home-count { font-size: 12px; padding: 3px 7px; }
+}
+/* Mobile navigation: + Nova follows the same neutral palette as the other items. */
+@media (max-width: 767px) {
+  body[data-view="home"] .home-bottom-nav button[data-view="new"],
+  body[data-view="home"] .home-bottom-nav button[data-view="new"][aria-current="page"] {
+    background: transparent !important;
+    color: #51688D;
+    box-shadow: none;
+  }
+  body[data-view="home"] .home-bottom-nav button[data-view="new"] .home-icon {
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    margin-top: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+  }
 }
 /* Compact phones: keep the actual logo and profile usable without clipping. */
 @media (max-width: 520px) {

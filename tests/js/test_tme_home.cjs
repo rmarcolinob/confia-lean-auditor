@@ -171,7 +171,7 @@ test('reference operational cards keep accessible real destinations and wording'
 test('reference theme is isolated to home and preserves mobile bottom navigation',()=>{
   const css=fs.readFileSync('app/confia_lean_auditor/static/tme/home-reference.css','utf8');
   const html=fs.readFileSync('app/confia_lean_auditor/static/tme/index.html','utf8');
-  assert.match(html,/home-reference\.css\?v=teacher-home-refined-20261203/);
+  assert.match(html,/home-reference\.css\?v=teacher-home-balanced-nav-20261203/);
   assert.match(html,/Área do professor \/ Correção assistida/);
   assert.match(css,/body\[data-view="home"\] \.home-engines/);
   assert.match(css,/body\[data-view="home"\] \.home-metrics/);
@@ -198,7 +198,7 @@ test('refined dashboard highlights secondary cards on hover only, preserving pri
     'The document illustration must not draw a second decorative ribbon trio');
   assert.match(artwork,/checklist:/);
   assert.match(artwork,/cubes:/);
-  assert.match(html,/home\.js\?v=teacher-home-refined-20261203/);
+  assert.match(html,/home\.js\?v=teacher-home-balanced-nav-20261203/);
 });
 
 test('refined home keeps primary, engine and operational icons on the same local SVG system',async()=>{
@@ -211,4 +211,22 @@ test('refined home keeps primary, engine and operational icons on the same local
   assert.match(engines[0].children[0].children[0].innerHTML,/7\.6 10\.8/);
   assert.match(engines[1].children[0].children[0].innerHTML,/1\.6 4\.9/);
   assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0);
+});
+
+test('menu da home usa iconografia coerente e deixa Nova neutra',()=>{
+  const css=fs.readFileSync('app/confia_lean_auditor/static/tme/home-reference.css','utf8');
+  const html=fs.readFileSync('app/confia_lean_auditor/static/tme/index.html','utf8');
+  const js=fs.readFileSync('app/confia_lean_auditor/static/tme/home.js','utf8');
+  const svg=fs.readFileSync('app/confia_lean_auditor/static/tme/home-ribbons.svg','utf8');
+  const nav=css.match(/body\[data-view="home"\] \.home-bottom-nav button\[data-view="new"\],[\s\S]*?\n\}/)?.[0]||'';
+  assert.match(nav,/background: transparent;/);
+  assert.doesNotMatch(nav,/linear-gradient/);
+  assert.match(css,/\.home-bottom-nav button\[data-view="home"\]\[aria-current="page"\] \{\s*background: transparent;/);
+  assert.match(css,/\.home-session-menu :is\(a,button\) \{/);
+  assert.match(js,/querySelectorAll\('\[data-home-icon\]'\)/);
+  assert.equal((html.match(/data-home-icon="/g)||[]).length,10);
+  assert.equal((svg.match(/<path stroke=/g)||[]).length,3);
+  assert.match(css,/width: min\(21vw, 300px\)/);
+  assert.match(css,/min-height: 145px;/,'Os tamanhos anteriores do CTA devem ser preservados');
+  assert.match(css,/min-height: 126px;/,'Os tamanhos anteriores dos motores devem ser preservados');
 });
