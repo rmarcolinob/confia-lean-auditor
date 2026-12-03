@@ -66,3 +66,54 @@ def test_halted_ledger_is_not_reused_or_reset(tmp_path):
 def test_missing_ledger_does_not_create_files(tmp_path):
     assert budget_report(tmp_path)["estado"]=="sem_ledger"
     assert list(tmp_path.iterdir())==[]
+
+
+def test_realistic_86_calls_old_limit_24_94_then_explicit_dynamic_phase(tmp_path):
+    old = [dict(kind="budget_extension", cap_usd="25.00", max_calls=100)]
+    for index in range(86):
+        old.extend([
+            dict(kind="reserved", group="semantic", model="gpt-6.1-sol",
+                 reserved_usd="0.29", call=index+1),
+            dict(kind="response", http_status=200, status="completed", call=index+1),
+        ])
+    path = ledger(tmp_path, *old)
+    before = budget_report(tmp_path)
+    assert before["reserva_acumulada_usd"] == "24.94"
+    assert before["reserva_restante_usd"] == "0.06"
+    assert before["estado"] == "limite_atingido"
+    assert before["chamadas_restantes"] == 14
+    assert before["pode_ensaio_dynamic_2criterios_sem_preparacao_ia"] is False
+    original = path.read_bytes()
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(dict(
+            kind="dynamic_budget_extension", cap_usd="35.00",
+            max_calls=140, previous_cap_usd="25.00"))+"\n")
+    after = budget_report(tmp_path)
+    assert path.read_bytes().startswith(original)
+    assert after["estado"] == "disponivel"
+    assert after["limite_chamadas"] == 140
+    assert after["chamadas_reservadas"] == 86
+    assert after["chamadas_restantes"] == 54
+    assert after["reserva_acumulada_usd"] == "24.94"
+    assert after["reserva_restante_usd"] == "10.06"
+    assert after["pode_ensaio_dynamic_2criterios_sem_preparacao_ia"] is True
+    assert after["extensao_dynamic_registrada"] is True
+    assert after["respostas_recebidas"] == 86
+
+
+def test_invalid_out_of_order_dynamic_extension_fails_closed(tmp_path):
+    ledger(tmp_path, dict(
+        kind="dynamic_budget_extension", cap_usd="35.00",
+        max_calls=140, previous_cap_usd="25.00"))
+    result = budget_report(tmp_path)
+    assert result["estado"] == "ledger_invalido"
+
+
+def test_duplicate_dynamic_extension_fails_closed(tmp_path):
+    ledger(tmp_path,
+           dict(kind="budget_extension",cap_usd="25.00",max_calls=100),
+           dict(kind="dynamic_budget_extension",cap_usd="35.00",
+                max_calls=140,previous_cap_usd="25.00"),
+           dict(kind="dynamic_budget_extension",cap_usd="35.00",
+                max_calls=140,previous_cap_usd="25.00"))
+    assert budget_report(tmp_path)["estado"] == "ledger_invalido"
