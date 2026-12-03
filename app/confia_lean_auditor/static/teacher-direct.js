@@ -94,7 +94,7 @@
       previewUrl=URL.createObjectURL(original);const view=n(original.type==='application/pdf'?'iframe':'img');view.src=previewUrl;view.title='Solução original';view.alt='Solução original';view.style.width='100%';view.style.maxHeight='32rem';if(original.type==='application/pdf')view.style.height='32rem';
       preview.append(n('p',original.name),view);
       update();
-      status.textContent='Original preservável selecionado; confira a imagem e digite a transcrição para corrigir. Nenhuma leitura automática foi realizada.';
+      status.textContent='Original selecionado para visualização local. Confira a imagem e digite a transcrição antes de corrigir; nenhum texto ou nota foi gerado automaticamente.';
     }
     file.addEventListener('change',()=>selectFile(file));camera.addEventListener('change',()=>selectFile(camera));
     async function originalPayload(file){
