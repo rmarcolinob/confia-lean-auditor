@@ -56,8 +56,7 @@ def obligation_contexts(config, contexts, obligation_id):
 
 
 _EXPLICIT_ITEM = re.compile(
-    r'^\\s*(?:\\[([a-d])\\]|\\(([a-d])\\)|([a-d])\\)|Item\\s+\\(([a-d])\\))\\s*
-,
+    r'^\s*(?:\[([a-d])\]|\(([a-d])\)|([a-d])\)|Item\s+\(([a-d])\))\s*$',
     re.IGNORECASE,
 )
 
@@ -72,13 +71,13 @@ def _labelled_windows(solution, context):
     item = context['item_id']
     for occurrence in context['occurrences']:
         begin, end = occurrence['start'], occurrence['end']
-        start_of_line = solution.rfind('\\n', 0, begin) + 1
+        start_of_line = solution.rfind('\n', 0, begin) + 1
         prefix = solution[start_of_line:begin]
         if _item_marker(prefix, item):
             yield solution[start_of_line:end]
         elif not prefix.strip() and start_of_line:
-            previous = solution.rfind('\\n', 0, start_of_line-1) + 1
-            prior_line = solution[previous:start_of_line].rstrip('\\r\\n')
+            previous = solution.rfind('\n', 0, start_of_line-1) + 1
+            prior_line = solution[previous:start_of_line].rstrip('\r\n')
             if _item_marker(prior_line, item):
                 yield solution[previous:end]
 
