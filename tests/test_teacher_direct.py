@@ -238,7 +238,11 @@ def test_p2_confirmed_image_diagram_is_graded_from_real_structured_source(direct
     base,tid,h=history(client,case)
     segment=h['revisions'][-1]['segments'][0]
     assert segment['tme_item_id']=='a'
-    assert segment['tme_diagrams']==[diagram]
+    saved_diagram=segment['tme_diagrams'][0]
+    assert saved_diagram['state']['center']==diagram['state']['center']
+    assert saved_diagram['state']['positions']==diagram['state']['positions']
+    assert saved_diagram['source']['confirmed'] is True
+    assert saved_diagram['source']['source_ref']=='original_1.bin'
     assert client.get(base+'/original-document').content==raw
     run=audit(client,case)
     assert run['result']['context']['use_lean'] is True
