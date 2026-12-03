@@ -84,6 +84,16 @@ em funcionamento; evite misturar as duas janelas.
 ~/Documents/confia-lean-auditor/.venv/bin/python scripts/run_teacher_direct_live.py   --serve --authorize-extended-run
 ~~~
 
+- **Fase opcional DYNAMIC, com NOVA autorização explícita:** depois da
+  extensão anterior, `--authorize-dynamic-run` permite um limite
+  **acumulado de 140 chamadas e US$ 35,00 de reserva operacional total**;
+  isto acrescenta no máximo 40 chamadas e US$ 10 de reserva, sem reiniciar
+  nem apagar o ledger. A autorização deve ser feita pelo operador em
+  nova execução do servidor (`--serve --authorize-dynamic-run`),
+  com o servidor anterior parado. Não deve ser aplicada automaticamente.
+  Para conferência sem custo, execute
+  `scripts/diagnose_dynamic_live.py`. Consulte
+  [DYNAMIC_LIVE_FIRST_RUN.md](DYNAMIC_LIVE_FIRST_RUN.md).
 - Reserva por chamada: até 100 mil tokens de entrada, 4 mil de saída
   semântica ou 10 mil de saída de preparação; corpo até 64 KiB.
   Bloqueios antecedem o transporte externo.
