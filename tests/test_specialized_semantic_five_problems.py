@@ -44,7 +44,11 @@ def test_negative_semantic_verdict_reaches_pauta_in_every_problem(n):
     assert outcome.score == 0, (
         "All explicit non-solutions are not_met in the synthetic provider")
     assert all(d.status == "decided" and d.points_awarded == 0
-               for d in outcome.items)
+               for d in outcome.items), [
+                   (d.item_id, d.status, str(d.known_points),
+                    str(d.possible_points), str(d.points_awarded))
+                   for d in outcome.items
+               ]
     assert outcome.needs_review, (
         "A semantic decision still recommends teacher review; this does "
         "not invalidate its numeric grade.")
