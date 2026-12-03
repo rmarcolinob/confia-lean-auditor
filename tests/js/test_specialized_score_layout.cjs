@@ -267,3 +267,50 @@ test('P4(b): se intervalo permanece aberto, a revisão necessária é explícita
   assert.equal(walk(host).find(el=>el.className==='review-score').textContent,
     'Pontuação do item não determinada');
 });
+
+
+test('P5: carry-forward 1/4 mostra regra de método e crédito sem sugerir dois pontos', () => {
+  const root={};
+  const document={createElement: tag=>new Element(tag)};
+  vm.runInNewContext(fs.readFileSync('app/confia_lean_auditor/static/tme/workspace-report.js','utf8'),
+    {window:root,document});
+  const config=JSON.parse(fs.readFileSync('examples/pautas/tme2_problem5.v1.json','utf8'));
+  const cf={item_id:'d.sizes_cf',scoring_strategy:'carry_forward',
+    status:'decided',max_points:1,points_awarded:1,known_points:1,possible_points:1,
+    needs_review:false,obligations:[],children:[]};
+  const direct={item_id:'d.sizes_absolute',scoring_strategy:'all_of',
+    status:'decided',max_points:1,points_awarded:0,known_points:0,possible_points:0,
+    needs_review:false,obligations:[],children:[]};
+  const count={item_id:'d.counts',scoring_strategy:'max_of',selected_method_path:'d.sizes_cf',
+    status:'decided',max_points:1,points_awarded:1,known_points:1,possible_points:1,
+    needs_review:false,obligations:[],children:[direct,cf]};
+  const item={item_id:'d',scoring_strategy:'additive',status:'decided',
+    max_points:4,points_awarded:1,known_points:1,possible_points:1,
+    needs_review:true,carry_forward_applied:true,obligations:[],children:[count]};
+  const others=config.items.slice(0,3).map(rule=>({
+    item_id:rule.id,max_points:rule.max_points,status:'decided',
+    points_awarded:0,known_points:0,possible_points:0,
+    needs_review:false,obligations:[],children:[],
+  }));
+  const host=new Element('div');
+  root.ConfiaWorkspaceReport.render({schema_version:'tme-audit-result.v1',
+    score:1,max_score:20,input_warnings:[],
+    assessment:{items:[...others,item],needs_review:true},
+    pauta:{items:config.items,obligations:[]},
+    bridge:{auditor:{records:[],facts:[]}}},
+    host,{tmeItemScope:'d'});
+  const rows=walk(host).filter(node=>node.className==='audit-criterion');
+  assert.deepEqual(rows.map(node=>node.dataset.criterionId),
+    ['a','b','c','d','d.counts','d.sizes_cf']);
+  const selector=rows.find(node=>node.dataset.criterionId==='d.counts');
+  const continuation=rows.find(node=>node.dataset.criterionId==='d.sizes_cf');
+  assert.match(selector.children[0].children[0].textContent,
+    /Melhor pontuação entre métodos alternativos/);
+  assert.match(continuation.children[0].children[0].textContent,
+    /Continuidade coerente após erro anterior/);
+  assert.equal(selector.children[0].children[1].textContent,'1 / 1');
+  assert.equal(continuation.children[0].children[1].textContent,'1 / 1');
+  assert.equal(walk(host).find(node=>node.className==='review-score').textContent,'1 / 4');
+  assert.ok(!rows.some(node=>
+    node.children[0].children[0].textContent==='Critério de 1 ponto'));
+});
