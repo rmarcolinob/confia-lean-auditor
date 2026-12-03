@@ -42,6 +42,27 @@ test('correção direta: finalização fica após o relatório na coluna da nota
   assert.ok(text(aside).includes('Sugestão ConfIA'), 'Pontuação continua apresentada na análise');
 });
 
+test('Pontuação final, Usar sugestão e Ajustar compartilham o mesmo grupo horizontal', async () => {
+  const ui = await pilot({auditRun: completed(8), desktop: true});
+  await ui.click('Abrir');
+  const decision = byId(ui.root, 'evaluator-decision');
+  const row = walk(decision).find(el => el.className === 'decision-score-row');
+  assert.ok(row, 'O grupo da pontuação final deve existir');
+  assert.equal(row.children.length, 2);
+  const [grade, actions] = row.children;
+  assert.equal(grade.tag, 'label');
+  assert.equal(walk(grade).find(el => el.name === 'final')?.value, '');
+  assert.equal(actions.className, 'decision-score-buttons');
+  assert.deepEqual(buttons(actions), ['Usar sugestão', 'Ajustar']);
+  assert.ok(!buttons(row).includes('Finalizar correção'),
+    'A finalização permanece abaixo do grupo');
+  await ui.click('Usar sugestão');
+  assert.equal(walk(grade).find(el => el.name === 'final').value, '8');
+  await ui.click('Ajustar');
+  const observations = walk(decision).find(el => el.className === 'decision-observation');
+  assert.equal(observations.open, true);
+});
+
 test('a ação do professor continua enviando a pontuação escolhida pelo mesmo serviço', async () => {
   const ui = await pilot({auditRun: completed(8), desktop: true});
   await ui.click('Abrir');
@@ -76,5 +97,8 @@ test('CSS da decisão na análise é responsivo e a finalização permanece vis�
   assert.match(css, /analysis-column\.analysis-with-decision > \.analysis-panel/);
   assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /input\[name="final"\]/);
+  assert.match(css, /decision-score-row/);
+  assert.match(css, /decision-score-buttons/);
+  assert.match(css, /grid-column:\s*1 \/ -1;/);
   assert.match(css, /width:\s*112px;/);
 });
