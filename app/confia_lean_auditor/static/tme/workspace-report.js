@@ -77,11 +77,17 @@
       const shown=displayed||new Set();
       const row=n("details",null,"audit-criterion");row.open=!top;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
+      const strategy=rules[decision.item_id]?.scoring_strategy||decision.scoring_strategy;
+      const pointCaption=`${fmt(decision.max_points)} ${Number(decision.max_points)===1?"ponto":"pontos"}`;
       const label=top?`Item (${decision.item_id})`:
         rules[decision.item_id]?.description ||
-        (decision.obligations?.length===1
+        (strategy==="carry_forward"
+          ?`Continuidade coerente após erro anterior · ${pointCaption}`
+          :strategy==="max_of"
+          ?`Melhor pontuação entre métodos alternativos · ${pointCaption}`
+          :decision.obligations?.length===1
           ?title(decision.obligations[0].obligation_id)
-          :`Critério de ${fmt(decision.max_points)} ${Number(decision.max_points)===1?"ponto":"pontos"}`);
+          :`Critério de ${pointCaption}`);
       const points=decision.status==="decided"&&decision.points_awarded!=null
         ?`${fmt(decision.points_awarded)} / ${fmt(decision.max_points)}`
         :`Intervalo ${fmt(decision.known_points)}–${fmt(decision.possible_points)} / ${fmt(decision.max_points)} · pendente`;
