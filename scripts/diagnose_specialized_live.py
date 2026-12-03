@@ -118,6 +118,8 @@ def diagnose(run, data):
             sem_decisions[decision] += 1
             if trace.get("error_type"):
                 errors[trace["error_type"]] += 1
+            if trace.get("quote_scope") == "negative_local_only":
+                sem_decisions["not_met_aceito_com_citacao_auxiliar_excluida"] += 1
         obligation_id = evidence.get("obligation_id") or ""
         item_id = obligation_id.split(".")[0]
         if item_id not in by_item:
