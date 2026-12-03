@@ -206,3 +206,64 @@ for (const [problem, expectedIds] of [
       /Escopo informado pelo professor: item \(a\)/);
   });
 }
+
+
+test('P4(b): nota 2/6 determinada não é apresentada como revisão inconclusiva', () => {
+  const root = {};
+  const document = {createElement: tag=>new Element(tag)};
+  vm.runInNewContext(fs.readFileSync('app/confia_lean_auditor/static/tme/workspace-report.js','utf8'),
+    {window:root,document});
+  const pauta=JSON.parse(fs.readFileSync('examples/pautas/tme2_problem4.v1.json','utf8'));
+  const items=pauta.items.map(rule=>({
+    item_id:rule.id,status:rule.id==='b'?'decided':'indeterminate',
+    points_awarded:rule.id==='b'?2:null,
+    known_points:rule.id==='b'?2:0,
+    possible_points:rule.id==='b'?2:rule.max_points,
+    max_points:rule.max_points,needs_review:true,obligations:[],children:[],
+  }));
+  const data={
+    schema_version:'tme-audit-result.v1',score:null,max_score:20,input_warnings:[],
+    assessment:{items,needs_review:true},
+    pauta:{items:pauta.items,obligations:[]},
+    bridge:{auditor:{records:[],facts:[]}},
+  };
+  const host=new Element('div');
+  root.ConfiaWorkspaceReport.render(data,host,{tmeItemScope:'b'});
+  const item=walk(host).find(el=>el.className==='audit-criterion'&&el.dataset.criterionId==='b');
+  assert.ok(item);
+  const paragraphs=walk(item).filter(el=>el.tag==='p').map(el=>el.textContent);
+  assert.ok(paragraphs.some(line=>/Pontuação determinada: 2 \/ 6/.test(line)));
+  assert.ok(paragraphs.some(line=>/Conferência docente recomendada/.test(line)));
+  assert.ok(!paragraphs.some(line=>/Revisão necessária|revisão necessária/.test(line)),
+    'Um item decidido não pode ser apresentado como pontuação pendente');
+  assert.equal(walk(host).find(el=>el.className==='review-score').textContent,'2 / 6');
+  assert.deepEqual(walk(host).filter(el=>el.className==='audit-criterion')
+    .map(el=>el.dataset.criterionId),['a','b','c']);
+});
+
+test('P4(b): se intervalo permanece aberto, a revisão necessária é explícita', () => {
+  const root={};
+  const document={createElement: tag=>new Element(tag)};
+  vm.runInNewContext(fs.readFileSync('app/confia_lean_auditor/static/tme/workspace-report.js','utf8'),
+    {window:root,document});
+  const pauta=JSON.parse(fs.readFileSync('examples/pautas/tme2_problem4.v1.json','utf8'));
+  const items=pauta.items.map(rule=>({
+    item_id:rule.id,status:'indeterminate',points_awarded:null,
+    known_points:rule.id==='b'?2:0,
+    possible_points:rule.id==='b'?6:rule.max_points,
+    max_points:rule.max_points,needs_review:true,obligations:[],children:[],
+  }));
+  const host=new Element('div');
+  root.ConfiaWorkspaceReport.render({
+    schema_version:'tme-audit-result.v1',score:null,max_score:20,input_warnings:[],
+    assessment:{items,needs_review:true},
+    pauta:{items:pauta.items,obligations:[]},
+    bridge:{auditor:{records:[],facts:[]}},
+  },host,{tmeItemScope:'b'});
+  const item=walk(host).find(el=>el.className==='audit-criterion'&&el.dataset.criterionId==='b');
+  assert.ok(item);
+  assert.ok(walk(item).some(el=>el.tag==='p'&&
+    /Pontuação não determinada — revisão necessária/.test(el.textContent)));
+  assert.equal(walk(host).find(el=>el.className==='review-score').textContent,
+    'Pontuação do item não determinada');
+});
