@@ -156,8 +156,152 @@
     host.replaceChildren(report);
   }
 
+
+  // Presentation-only adapter; the two engines share summary and rubric UI.
+  // Grader, Reviewer, Reconciliation and human decision remain server-owned.
+  function renderDynamic(data, host, options) {
+    const p=root.ConfIAReport.presentation, saved=options.uiState||{};
+    const reconciliation=options.reconciliation||null;
+    const items=p.rubricItems(data);
+    const decisions=Object.fromEntries((data.decisions||[]).map(d=>[d.criterion_id,d]));
+    const reconciled=Object.fromEntries((reconciliation?.criteria||[]).map(c=>[c.criterion_id,c]));
+    const fmt=value=>value==null?"—":String(value).replace(".",",");
+    const grade=reconciliation?reconciliation.reconciled_suggested_score:data.score;
+    const gradeKnown=grade!=null&&Number.isFinite(Number(grade));
+    const report=n("div",null,"workspace-report dynamic-unified-report");
+    const math=(tag,value,cls)=>{
+      const el=n(tag,null,cls);
+      if(root.ConfiaRecognitionView?.renderMathText)
+        root.ConfiaRecognitionView.renderMathText(el,String(value??""));
+      else el.textContent=String(value??"");
+      return el;
+    };
+    const summary=n("section",null,"review-outcome");
+    summary.setAttribute("aria-label","Resultado sugerido");
+    const verdict=reconciliation
+      ?gradeKnown
+        ?"Pontuação determinada · conferência docente necessária"
+        :"Pontuação não determinada — revisão docente necessária"
+      :"Primeira análise · revisão independente e reconciliação pendentes";
+    summary.append(
+      n("span","Sugestão ConfIA","quiet-label"),
+      n("p",gradeKnown?fmt(grade)+" / "+fmt(data.max_score):"Pontuação não determinada","review-score"),
+      n("p",verdict,"review-verdict")
+    );
+    if(reconciliation)summary.append(n("p",
+      "Sugestão reconciliada · Primeira análise preservada: "+fmt(data.score)+" / "+fmt(data.max_score)));
+    summary.append(n("p","A nota final é uma decisão do avaliador."));
+    report.append(summary);
+
+    // Official rubric once, with direct sibling items (same as SPECIALIZED).
+    const criteria=n("details",null,"dense-criteria tme-criteria dynamic-criteria");
+    criteria.open=Boolean(saved.dynamicCriteriaOpen);
+    criteria.addEventListener("toggle",()=>{saved.dynamicCriteriaOpen=criteria.open;});
+    criteria.append(n("summary","Critérios da rubrica · "+items.length+
+      (items.length===1?" critério":" critérios")));
+    saved.dynamicCriteriaOpenItems ||= {};
+    items.forEach((item,index)=>{
+      const decision=decisions[item.id], rec=reconciled[item.id];
+      const teacherTitle=decision?.semantic_trace?.request?.criterion?.title;
+      const title=teacherTitle||"Critério "+(index+1);
+      const proposed=rec?rec.reconciled_points:item.points;
+      const numeric=proposed!=null&&Number.isFinite(Number(proposed));
+      const unresolved=Boolean(rec?.status==="REVIEW_REQUIRED"||rec?.status==="TECHNICAL_ERROR"
+        ||(!rec&&!p.isDecided(item)));
+      const row=n("details",null,"audit-criterion");
+      row.dataset.criterionId=item.id;
+      row.dataset.mathematicalStatus=rec?.status==="TECHNICAL_ERROR"?"technical_error":
+        unresolved?"indeterminate":item.mathematical_status||"semantic";
+      row.dataset.verificationStatus=item.verification_status||"not_available";
+      row.open=Boolean(saved.dynamicCriteriaOpenItems[item.id]);
+      row.addEventListener("toggle",()=>{saved.dynamicCriteriaOpenItems[item.id]=row.open;});
+      const heading=n("summary");
+      heading.append(
+        n("span","Critério "+(index+1)+" · "+title,"criterion-label"),
+        n("strong",numeric?fmt(proposed)+" / "+fmt(item.max_points)+(unresolved?" · provisório":""):"Indeterminado","criterion-score")
+      );
+      row.append(heading);
+      const body=n("div",null,"tme-correction-stages dynamic-criterion-content");
+      body.append(math("p",item.description||decision?.description||item.id,"criterion-description-text"));
+      const state=decision?.semantic_trace?.decision;
+      const statusLabel=state==="met"?"✓ Critério atendido":
+        state==="not_met"?"× Critério não atendido":
+        state==="partial"?"◐ Crédito parcial autorizado":
+        state==="review"?"? Evidência insuficiente — revisão necessária":
+        item.verification_status==="technical_error"?"⚠ Falha técnica — revisão necessária":
+        numeric?"Pontuação sugerida pela rubrica":"Critério indeterminado";
+      body.append(n("p",statusLabel,"criterion-outcome"));
+      const proof=item.assessment_note||decision?.explanation;
+      if(proof)body.append(math("p",proof,"criterion-note"));
+      const sources=item.evidence?.length?item.evidence:
+        decision?.evidence?.length?decision.evidence:[];
+      const citations=Array.isArray(sources)?sources:[sources];
+      for(const citation of new Set(citations.filter(Boolean)))
+        body.append(math("blockquote",citation,"evidence-quote"));
+      if(!citations.some(Boolean))body.append(n("p",
+        "Nenhuma citação literal específica disponível; consulte a revisão docente.","muted"));
+      if(item.verification_level==="SEMANTIC_NOT_FORMAL"||decision?.semantic_trace)
+        body.append(n("p","Avaliação semântica pela rubrica · sem certificação formal.","formal-status"));
+      else if(item.verification_status==="verified_in_scope")
+        body.append(n("p","Verificação matemática no escopo exato declarado.","formal-status"));
+      else if(item.verification_status==="technical_error")
+        body.append(n("p","Falha técnica na verificação; não presumir zero.","formal-warning"));
+      if(rec){
+        body.append(n("p",
+          "Grader: "+fmt(rec.grader_points)+" · Reviewer: "+fmt(rec.reviewer_points)+
+          " · Reconciliação: "+fmt(rec.reconciled_points)+" / "+fmt(rec.max_points),
+          "criterion-review-line"));
+        if(rec.reason)body.append(n("p",rec.reason,"criterion-review-note"));
+        if(rec.automation==="REVIEW_ONLY")body.append(n("p",
+          "Pontos provisórios preservados · conferência docente necessária.","formal-status"));
+      }else{
+        body.append(n("p","Revisão independente e reconciliação ainda não concluídas.","formal-status"));
+      }
+      row.append(body);criteria.append(row);
+    });
+    if(!items.length)criteria.append(n("p","Critérios indisponíveis nesta análise.","formal-warning"));
+    report.append(criteria);
+
+    // Full opinions and trace stay available, without overwhelming the grade.
+    const audit=n("details",null,"dynamic-audit-details");
+    audit.open=Boolean(saved.dynamicAuditOpen||!reconciliation
+      ||options.reviewError||options.reconciliationError);
+    audit.addEventListener("toggle",()=>{saved.dynamicAuditOpen=audit.open;});
+    audit.append(n("summary","Pareceres e reconciliação"));
+    audit.append(independentReviewPanel(data,options),reconciliationPanel(data,options));
+    const warnings=[...(data.uncertainty||[]),...(reconciliation?.review_reasons||[])];
+    if(warnings.length){
+      const cautions=n("details",null,"dynamic-audit-warnings");
+      cautions.append(n("summary","Ressalvas e pendências da auditoria"));
+      for(const warning of new Set(warnings))cautions.append(n("p",warning,"formal-warning"));
+      audit.append(cautions);
+    }
+    const claims=data.analysis?.claims||[];
+    const verification=n("details",null,"dynamic-evidence-trace");
+    verification.append(n("summary","Evidências e verificação · "+claims.length+
+      (claims.length===1?" trecho":" trechos")));
+    verification.append(n("p","Trechos textuais são evidências da solução, não provas em Lean."));
+    for(const claim of claims){
+      verification.append(math("blockquote",claim.text||"Trecho não disponível","evidence-quote"));
+      verification.append(n("p",claim.verification_status==="REVIEW_ONLY"
+        ?"Evidência textual vinculada à rubrica · sem certificação formal."
+        :claim.verification_detail||"Estado da verificação não registrado.","criterion-verification"));
+    }
+    audit.append(verification);
+    report.append(audit);
+    const technical=p.renderTechnicalDetails(options.auditRun||data);
+    technical.append(p.renderEnvironment(data));
+    if(saved.history||saved.feedback)
+      technical.append(n("pre",JSON.stringify(
+        {transcription:saved.history,recognition:saved.feedback},
+        root.ConfIAReport.publicTechnicalValue,2)));
+    report.append(technical);
+    host.replaceChildren(report);
+  }
+
   function render(data, host, options) {
     if (data.schema_version === "tme-audit-result.v1") return renderTME(data, host, options);
+    if (data.engine_mode === "DYNAMIC") return renderDynamic(data, host, options);
     const p = root.ConfIAReport.presentation, saved = options.uiState || {};
     const reconciliation=data.engine_mode==="DYNAMIC"?options.reconciliation:null, shownScore=reconciliation?(reconciliation.reconciled_suggested_score==null?null:Number(reconciliation.reconciled_suggested_score)):data.score;
     const math = (tag, value, cls) => { const el = n(tag, null, cls); root.ConfiaRecognitionView.renderMathText(el, String(value || "")); return el; };
