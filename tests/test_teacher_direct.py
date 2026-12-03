@@ -280,3 +280,40 @@ def test_p2_structured_diagram_cannot_be_fabricated_or_misbound(direct,change):
     resp=client.post('/tme/direct-solutions',json=body)
     assert resp.status_code==422,resp.text
     assert client.get('/tme/cases').json()==before
+
+
+def test_p2_diagram_only_preserves_absence_of_student_text(direct):
+    from test_tme_full_exam import png
+    from test_tme_accepted_integration import CASES
+    client,_,_=direct
+    state=CASES[2]['a_diagram_only']['solution']['a']['diagrams'][0]['state']
+    diagram=dict(state=state,
+        source=dict(source_ref='original_1.bin',image_ref='original_1.bin',
+                    page_index=0,confirmed=True,origin='student'))
+    raw=png('blue')
+    original=dict(media_type='image/png',
+                  content_base64=base64.b64encode(raw).decode())
+    case=receive(client,'TME2026P2',' ',original,
+                 tme_item_id='a',tme_diagrams=[diagram])
+    base,tid,h=history(client,case)
+    segment=h['revisions'][-1]['segments'][0]
+    assert segment['text']==' '
+    assert segment['tme_item_id']=='a'
+    assert segment['tme_diagrams'][0]['state']['center']==5
+    run=audit(client,case)
+    result=run['result']
+    item=next(i for i in result['assessment']['items'] if i['item_id']=='a')
+    assert item['status']=='decided'
+    assert Decimal(str(item['points_awarded']))==5
+    assert run['source']['solution_text']==' '
+    assert run['source']['provenance']['revision']['segments'][0]['tme_diagrams']
+
+
+def test_no_text_or_diagram_is_not_accepted_in_direct_intake(direct):
+    client,_,_=direct
+    before=client.get('/tme/cases').json()
+    response=client.post('/tme/direct-solutions',json=dict(
+        problem_id='TME2026P2',external_candidate_ref='EMPTY',
+        tme_item_id='a',solution=' '))
+    assert response.status_code==422
+    assert client.get('/tme/cases').json()==before
