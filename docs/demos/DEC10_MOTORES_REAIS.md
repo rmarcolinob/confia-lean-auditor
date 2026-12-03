@@ -71,8 +71,19 @@ em funcionamento; evite misturar as duas janelas.
 
 - Somente requests OpenAI Responses API com store=false, schema
   conhecido, modelos fixados e max_output_tokens pré-definidos.
-- Máximo de **40 chamadas** por ledger e **US$ 10 de reserva
+- Limite inicial: **40 chamadas** por ledger e **US$ 10 de reserva
   operacional** (não equivale a limite garantido da fatura).
+- Para ensaios adicionais dos dois motores, o operador pode autorizar
+  explicitamente a ampliação para **100 chamadas / US$ 25 de reserva
+  total**, preservando no mesmo ledger todos os gastos e tentativas
+  anteriores. Pare o servidor e use a opção abaixo (uma única
+  autorização, registrada e persistente). Não amplia um ledger que já
+  tenha parado por erro sem diagnóstico:
+
+~~~sh
+~/Documents/confia-lean-auditor/.venv/bin/python scripts/run_teacher_direct_live.py   --serve --authorize-extended-run
+~~~
+
 - Reserva por chamada: até 100 mil tokens de entrada, 4 mil de saída
   semântica ou 10 mil de saída de preparação; corpo até 64 KiB.
   Bloqueios antecedem o transporte externo.
