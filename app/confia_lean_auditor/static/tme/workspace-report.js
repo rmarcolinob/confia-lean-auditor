@@ -136,16 +136,11 @@
     const criteria=n("details",null,"dense-criteria tme-criteria");
     criteria.open=false;
     criteria.append(n("summary",`Critérios da pauta · ${a.items.length} ${a.items.length===1?"item":"itens"}`));
-    if(scoped){
-      showDecision(scoped,criteria,true);
-      const others=a.items.filter(item=>item.item_id!==scoped.item_id);
-      if(others.length){
-        const more=n("details");
-        more.append(n("summary",`Outros itens da pauta (${others.length})`));
-        others.forEach(item=>showDecision(item,more,true));
-        criteria.append(more);
-      }
-    }else a.items.forEach(item=>showDecision(item,criteria,true));
+    // The rubric must always show ALL its items as direct siblings, in
+    // official pauta order. Single-item scope limits the grade and human
+    // decision, not the visibility of the other rubric items. Do not hide
+    // them behind an extra "Outros itens da pauta" disclosure.
+    a.items.forEach(item=>showDecision(item,criteria,true));
     report.append(criteria);
     if(root.ConfIAReport?.presentation)report.append(root.ConfIAReport.presentation.renderTechnicalDetails(options.auditRun||data));
     host.replaceChildren(report);
