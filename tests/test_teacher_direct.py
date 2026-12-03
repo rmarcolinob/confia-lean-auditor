@@ -1,6 +1,7 @@
 """Real authenticated direct intake and engines; providers OFF, no simulated opinions."""
 import base64
 import json
+from decimal import Decimal
 from pathlib import Path
 import pytest
 from test_core_auth import auth_case, PASSWORD
@@ -31,9 +32,10 @@ def post(client, url, body, status=200):
     return response.json()
 
 
-def receive(client, problem, text, original=None):
+def receive(client, problem, text, original=None, *, tme_item_id=None):
     body=dict(problem_id=problem,external_candidate_ref='SYNTHETIC-DIRECT',solution=text,allow_preparation_review=True)
     if original:body['original']=original
+    if tme_item_id is not None:body['tme_item_id']=tme_item_id
     return post(client,'/tme/direct-solutions',body,201)
 
 
@@ -146,3 +148,67 @@ def test_supported_originals_preserved_without_recognition(direct,media_type):
     assert response.headers['content-type'].startswith(media_type)
     _,_,h=history(client,case)
     assert not h['acceptances'] and h['transcription']['source']=='manual'
+
+
+@pytest.mark.parametrize('n',range(1,6))
+def test_all_five_prepared_problems_accept_item_scope_audit_and_human_final(direct,n):
+    """No P1-only route: source, pauta, audit, provenance and decision all work."""
+    from confia_lean_auditor.tme.accepted_audit import pauta_for
+    client, _, _ = direct
+    pid=f'TME2026P{n}'
+    config=pauta_for(pid)
+    chosen=config.items[-1]
+    # Deliberately incomplete: no synthetically invented student mathematics.
+    case=receive(client,pid,'Não desenvolvi a solução do item.',tme_item_id=chosen.id)
+    base,tid,h=history(client,case)
+    segments=h['revisions'][-1]['segments']
+    assert len(segments)==1 and segments[0]['tme_item_id']==chosen.id
+    run=audit(client,case)
+    assert run['result']['problem_id']==pid
+    assert run['result']['context']['semantic_policy']=='semantic-b-minimal.v1'
+    items=run['result']['assessment']['items']
+    assert [i['item_id'] for i in items]==[i.id for i in config.items]
+    selected=next(i for i in items if i['item_id']==chosen.id)
+    assert Decimal(str(selected['max_points']))==chosen.max_points
+    # The teacher can always finish with a justified scoped human judgment
+    # when the engine cannot conclude; do not convert unknown into zero.
+    body=dict(audit_run_id=run['audit_run_id'],tme_item_id=chosen.id,
+              max_points=str(chosen.max_points),final_points='0',
+              override_reason='Revisão humana da resposta efetivamente apresentada.')
+    response=client.post(base+'/decision',json=body)
+    assert response.status_code==201,response.text
+    final=response.json()
+    assert final['tme_item_id']==chosen.id
+    assert Decimal(final['max_points'])==chosen.max_points
+    assert Decimal(final['final_points'])==0
+    assert client.get(base+'/decision').json()==final
+
+
+@pytest.mark.parametrize('n',[2,3,4])
+def test_direct_rejects_item_d_when_pauta_only_contains_abc(direct,n):
+    client,_,_=direct
+    before=client.get('/tme/cases').json()
+    result=client.post('/tme/direct-solutions',json=dict(
+        problem_id=f'TME2026P{n}',external_candidate_ref='WRONG-SCOPE',
+        solution='Não resolvido',tme_item_id='d'))
+    assert result.status_code==422
+    assert client.get('/tme/cases').json()==before
+
+
+@pytest.mark.parametrize('n',range(1,6))
+def test_all_five_accept_image_preserved_with_confirmed_manual_reading(direct,n):
+    """A preserved photo + human text is real correction, not claimed OCR."""
+    from test_tme_full_exam import png
+    client,_,_=direct
+    original_bytes=png('blue')
+    original=dict(media_type='image/png',
+                  content_base64=base64.b64encode(original_bytes).decode())
+    case=receive(client,f'TME2026P{n}',
+        '[a] Resposta transcrita e conferida pelo professor.',original)
+    base,tid,h=history(client,case)
+    assert h['transcription']['source']=='manual'
+    assert not h['acceptances']
+    assert client.get(base+'/original-document').content==original_bytes
+    run=audit(client,case)
+    assert run['status']=='COMPLETED'
+    assert run['source']['provenance']['revision']['segments'][0]['text'].startswith('[a]')
