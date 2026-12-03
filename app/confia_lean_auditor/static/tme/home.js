@@ -11,6 +11,7 @@
     unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/>',
     refuted: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
     document: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    checklist: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/><path d="m7.5 12 1.5 1.5 2-2M13 12h4m-9.5 5 1.5 1.5 2-2M13 17h4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
     chart: '<path d="M4 20h17M7 16V9M12 16V4M17 16v-5"/>', arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     home: '<path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/>', user: '<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
@@ -19,8 +20,8 @@
     alert: '<path d="m12 3 10 18H2zM12 9v5M12 17h.01"/>', chevron: '<path d="m9 6 6 6-6 6"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
     clipboard: '<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 11h6M9 15h6"/>',
-    cubes: '<path d="m12 2 5 3v6l-5 3-5-3V5l5-3Zm0 0v6m-5-3 5 3 5-3M7 11l-5 3v6l5 3 5-3v-6l-5-3Zm0 0v6m-5-3 5 3 5-3m5-6 5 3v6l5 3 5-3v-6l-5-3Zm5 6v6m-5-9 5 3 5-3"/>',
-    sparkles: '<path d="m15 2 1.8 4.8L22 9l-5.2 2.2L15 16l-1.8-4.8L8 9l5.2-2.2L15 2ZM5.5 13l1.4 3.6L10.5 18l-3.6 1.4L5.5 23l-1.4-3.6L.5 18l3.6-1.4L5.5 13Z"/>'
+    cubes: '<path d="m12 2 4.4 2.4v5L12 12 7.6 9.4v-5L12 2Zm-4.4 2.4L12 7l4.4-2.6M12 7v5M7.6 10.8 12 13.3v5.2L7.6 21l-4.4-2.5v-5.2l4.4-2.5Zm-4.4 2.5 4.4 2.6 4.4-2.6m-4.4 2.6V21m8.8-10.2 4.4 2.5v5.2L16.4 21 12 18.5v-5.2l4.4-2.5ZM12 13.3l4.4 2.6 4.4-2.6m-4.4 2.6V21"/>',
+    sparkles: '<path d="m15 2 1.6 4.9L21.5 8.5l-4.9 1.6L15 15l-1.6-4.9L8.5 8.5l4.9-1.6L15 2ZM6 12l1.3 3.7L11 17l-3.7 1.3L6 22l-1.3-3.7L1 17l3.7-1.3L6 12Z"/>'
   };
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
   function icon(name) { const n = el('span', null, 'home-icon'); n.setAttribute('aria-hidden', 'true'); n.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name] || paths.document}</svg>`; return n; }
@@ -30,7 +31,7 @@
     const next = cases[0], n = button(null, () => next && open(next.case_id), 'home-primary');
     n.disabled = state !== 'success' || !next;
     const copy = el('span', null, 'home-primary-copy'); copy.append(el('strong', 'Corrigir próxima'), el('span', state === 'loading' ? 'Carregando sua fila…' : next ? 'Receba a próxima questão da fila.' : state === 'error' ? 'Sua fila está indisponível' : 'Nenhuma correção pendente'));
-    const arrow = el('span', null, 'home-primary-arrow'); arrow.append(icon('arrow')); n.append(icon('document'), copy, arrow); return n;
+    const arrow = el('span', null, 'home-primary-arrow'); arrow.append(icon('arrow')); n.append(icon('checklist'), copy, arrow); return n;
   }
   function CorrectionEngines(navigate) {
     const section=el('section',null,'home-engines');
@@ -106,7 +107,7 @@
   }
   function MobileBottomNav(host,navigate) {
     host.replaceChildren();
-    for(const [view,label,glyph] of [['home','Início','home'],['cases','Fila','list'],['new','Nova','plus'],['results','Resultados','chart']]) {
+    for(const [view,label,glyph] of [['home','Início','home'],['cases','Fila','layers'],['new','Nova','plus'],['results','Resultados','chart']]) {
       const b=button(null,()=>navigate(view)); b.dataset.view=view; b.append(icon(glyph),el('span',label)); host.append(b);
     }
   }
@@ -117,16 +118,13 @@
     const n = el('div', null, 'home-illustration'); n.setAttribute('aria-hidden', 'true');
     // Local decorative SVG only: no remote asset, interaction, or case data.
     n.innerHTML = `<svg viewBox="0 0 260 200" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-      <path class="hero-surface" d="M40 200 95 73q11-27 42-27h78q26 0 33 25l12 129Z"/>
-      <g stroke-width="2.2" stroke-linecap="round">
-        <path class="hero-green" d="m10 89 28-54Q49 14 76 14h70"/>
-        <path class="hero-yellow" d="m26 165 49-106q10-23 36-23h56"/>
-        <path class="hero-red" d="m166 36 6-8q10-14 29-14h59"/>
+      <path class="hero-surface" d="M26 196 83 65Q92 43 117 43h96q22 0 29 24l17 129Z"/>
+      <rect class="hero-paper" x="101" y="65" width="109" height="114" rx="17"/>
+      <g class="hero-lines" stroke-width="6" stroke-linecap="round">
+        <path d="M126 94h54M126 113h36M126 132h20M126 151h15"/>
       </g>
-      <rect class="hero-paper" x="112" y="65" width="100" height="112" rx="18"/>
-      <g class="hero-lines" stroke-width="6" stroke-linecap="round"><path d="M135 94h49M135 112h32M135 130h15"/></g>
-      <circle class="hero-check-disc" cx="197" cy="145" r="25"/>
-      <path d="m187 145 7 7 14-16" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle class="hero-check-disc" cx="204" cy="153" r="25"/>
+      <path d="m193 153 8 8 15-17" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
     return n;
   }

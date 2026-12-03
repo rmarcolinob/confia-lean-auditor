@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 116" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 175" aria-hidden="true">
+  <!-- One coordinated three-stripe brand motif; artwork has no duplicate ribbons. -->
   <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke="#058E37" d="M1 102c36-4 53-17 80-53 19-25 34-32 62-32H340"/>
-    <path stroke="#F2BD00" d="M0 116c40-5 61-18 89-51 20-24 34-27 67-27H340"/>
-    <path stroke="#DF242A" d="M29 116c42-5 66-16 92-40 21-19 36-22 67-22H340"/>
+    <path stroke="#078F3B" d="M3 151C52 145 60 107 96 78c23-19 42-22 71-22H390"/>
+    <path stroke="#EABB00" d="M4 169c51-7 69-43 105-70 24-18 44-21 73-21H390"/>
+    <path stroke="#DD2632" d="M46 171c45-5 65-29 95-51 24-18 44-20 70-20H390"/>
   </g>
 </svg>

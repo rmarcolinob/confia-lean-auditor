@@ -171,7 +171,7 @@ test('reference operational cards keep accessible real destinations and wording'
 test('reference theme is isolated to home and preserves mobile bottom navigation',()=>{
   const css=fs.readFileSync('app/confia_lean_auditor/static/tme/home-reference.css','utf8');
   const html=fs.readFileSync('app/confia_lean_auditor/static/tme/index.html','utf8');
-  assert.match(html,/home-reference\.css\?v=teacher-reference-20261203/);
+  assert.match(html,/home-reference\.css\?v=teacher-home-refined-20261203/);
   assert.match(html,/Área do professor \/ Correção assistida/);
   assert.match(css,/body\[data-view="home"\] \.home-engines/);
   assert.match(css,/body\[data-view="home"\] \.home-metrics/);
@@ -180,4 +180,35 @@ test('reference theme is isolated to home and preserves mobile bottom navigation
   assert.match(css,/prefers-reduced-motion/);
   assert.doesNotMatch(css,/\[data-view="workspace"\]/);
   assert.match(css,/home-ribbons\.svg/);
+});
+
+test('refined dashboard highlights secondary cards on hover only, preserving primary CTA',()=>{
+  const css=fs.readFileSync('app/confia_lean_auditor/static/tme/home-reference.css','utf8');
+  const html=fs.readFileSync('app/confia_lean_auditor/static/tme/index.html','utf8');
+  const ribbons=fs.readFileSync('app/confia_lean_auditor/static/tme/home-ribbons.svg','utf8');
+  const artwork=fs.readFileSync('app/confia_lean_auditor/static/tme/home.js','utf8');
+  assert.doesNotMatch(css,/\.home-engine-specialized\s*\{\s*(?:border|background)/,
+    'SPECIALIZED must not have a permanent selected/hover appearance');
+  assert.match(css,/@media \(hover: hover\) and \(pointer: fine\)/);
+  assert.match(css,/:is\(\.home-engine,\.home-action\):hover:not\(:disabled\)/);
+  assert.match(css,/background: linear-gradient\(120deg, #F6FAFF, #EDF5FF\)/);
+  assert.match(css,/\.home-primary:disabled \{ opacity: 1;/);
+  assert.equal((ribbons.match(/<path stroke=/g)||[]).length,3);
+  assert.doesNotMatch(artwork,/class="hero-(?:green|yellow|red)"/,
+    'The document illustration must not draw a second decorative ribbon trio');
+  assert.match(artwork,/checklist:/);
+  assert.match(artwork,/cubes:/);
+  assert.match(html,/home\.js\?v=teacher-home-refined-20261203/);
+});
+
+test('refined home keeps primary, engine and operational icons on the same local SVG system',async()=>{
+  const ui=await pilot({startHome:true,homeSummary:summary()});
+  const main=walk(ui.root).find(n=>n.className==='home-primary');
+  const primaryIcon=main.children[0];
+  assert.match(primaryIcon.innerHTML,/m7\.5 12 1\.5 1\.5/);
+  const engines=walk(ui.root).filter(n=>n.className.startsWith('home-engine home-engine-'));
+  assert.equal(engines.length,2);
+  assert.match(engines[0].children[0].children[0].innerHTML,/7\.6 10\.8/);
+  assert.match(engines[1].children[0].children[0].innerHTML,/1\.6 4\.9/);
+  assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0);
 });
