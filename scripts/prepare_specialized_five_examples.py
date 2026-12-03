@@ -40,8 +40,16 @@ def source_items(case):
 
 
 def prepare(problem, kind):
-    identifiers = FULL[problem] if kind == "full" else (
-        PARTIAL[problem] if kind == "partial" else INCORRECT[problem],)
+    if kind == "carry-forward":
+        if problem != 5:
+            raise ValueError("O cenário carry-forward somente existe no P5.")
+        # Test a later correct deduction explicitly dependent on an earlier
+        # incorrect count. Complete a/b, but retain c/d exactly as the
+        # curated P5 carry-forward regression fixture.
+        identifiers = ("a_complete", "b_complete", "d_cf_valid")
+    else:
+        identifiers = FULL[problem] if kind == "full" else (
+            PARTIAL[problem] if kind == "partial" else INCORRECT[problem],)
     items = {}
     for identifier in identifiers:
         case = fixture_case(problem, identifier)
@@ -53,7 +61,7 @@ def prepare(problem, kind):
             else:
                 text = value
             items[key] = text
-    if kind == "full":
+    if kind in {"full", "carry-forward"}:
         return "complete", "\n\n".join(f"[{item}]\n{text}"
                                   for item, text in sorted(items.items()))
     if len(items) != 1:
@@ -64,7 +72,7 @@ def prepare(problem, kind):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--problem", type=int, choices=range(1, 6), required=True)
-    parser.add_argument("--kind", choices=("full", "partial", "incorrect"), required=True)
+    parser.add_argument("--kind", choices=("full", "partial", "incorrect", "carry-forward"), required=True)
     args = parser.parse_args()
     item, answer = prepare(args.problem, args.kind)
     print(f"P{args.problem} · escolha no ConfIA: " +
