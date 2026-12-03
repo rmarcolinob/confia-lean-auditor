@@ -365,8 +365,15 @@ body[data-view="home"] .home-action-divider {
 }
 body[data-view="home"] .home-action-copy {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  min-width: 0;
+}
+/* Override old card grid placement: title and caption now live inside copy. */
+body[data-view="home"] .home-action-copy > strong,
+body[data-view="home"] .home-action-copy > .home-action-caption {
+  grid-column: 1;
+  grid-row: auto;
   min-width: 0;
 }
 body[data-view="home"] .home-action strong {
@@ -385,6 +392,8 @@ body[data-view="home"] .home-action-caption {
   margin: 0;
 }
 body[data-view="home"] .home-action > .home-icon:last-child {
+  grid-column: 4;
+  grid-row: 1;
   width: 21px;
   height: 21px;
   justify-self: end;
