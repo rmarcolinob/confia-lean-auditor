@@ -3,15 +3,29 @@ const assert=require('node:assert/strict');
 const {pilot,walk,text}=require('./tme-dom.cjs');
 const {flush}=require('./capture-dom.cjs');
 const metadataOnly=calls=>assert.ok(calls.every(c=>!(/\/cases\/[^/?]+\/(audits|submission|transcriptions|originals|recognition)/.test(c.url))),JSON.stringify(calls));
-const click=async(ui,label)=>{const b=walk(ui.root).find(n=>n.tag==='button'&&(n.textContent===label||n.attributes['aria-label']===label||walk(n).some(c=>c.textContent===label)));if(b)await b.click();else await ui.click(label);await flush();};
+// On the new home, the global navigation lives outside #app; test the real
+// labeled navigation controls instead of looking for obsolete buttons in #app.
+const navByLabel={Fila:'cases',Nova:'new',Resultados:'results'};
+const click=async(ui,label)=>{
+  if(Object.prototype.hasOwnProperty.call(navByLabel,label)){
+    const b=ui.shell['home-bottom-nav'].children.find(n=>n.tag==='button'&&n.dataset.view===navByLabel[label]);
+    assert.ok(b,`Missing global navigation ${label}`);
+    assert.ok(walk(b).some(n=>n.textContent===label),`Incorrect navigation label for ${label}`);
+    await b.click();
+  }else{
+    const b=walk(ui.root).find(n=>n.tag==='button'&&(n.textContent===label||n.attributes['aria-label']===label||walk(n).some(c=>c.textContent===label)));
+    if(b)await b.click();else await ui.click(label);
+  }
+  await flush();
+};
 const modern=ui=>{assert.ok(walk(ui.root).some(n=>n.className==='tme-page')||ui.root.dataset.view==='home'||ui.root.dataset.view==='workspace');assert.doesNotMatch(text(ui.root),/Sessão do avaliador|Atualizar fila|Recentes/);};
 
-for(const [action,view,url]of [['Ver fila','cases','queue'],['Ver fila completa','cases','queue'],['Nova correção','new','new'],['Resultados','results','results'],['Ver todas','exams','exams']])test(`Home → ${action} keeps modern shell and a restorable URL`,async()=>{
+for(const [action,view,url]of [['Fila','cases','queue'],['Ver fila completa','cases','queue'],['Nova','new','new'],['Resultados','results','results'],['Ver todas','exams','exams']])test(`Home → ${action} keeps modern shell and a restorable URL`,async()=>{
   const ui=await pilot({startHome:true});await click(ui,action);assert.equal(ui.root.dataset.view,view);assert.equal(ui.window.history.url,`/tme?view=${url}`);modern(ui);metadataOnly(ui.calls);
 });
 
 test('queue → workspace → back retains filters and browser back/forward restores views',async()=>{
-  const ui=await pilot({startHome:true,automatic:true});await click(ui,'Ver fila');
+  const ui=await pilot({startHome:true,automatic:true});await click(ui,'Fila');
   const search=walk(ui.root).find(n=>n.type==='search');search.value='PROVA';search.handlers.change();await flush();
   const queueURL=ui.window.history.url;await click(ui,'Abrir');assert.equal(ui.root.dataset.view,'workspace');const caseURL=ui.window.history.url;
   await ui.window.history.back();assert.equal(ui.root.dataset.view,'cases');assert.equal(ui.window.history.url,queueURL);
@@ -27,7 +41,7 @@ test('progress → exam questions → workspace only requests heavy data at the 
 });
 
 for(const mode of ['Foto / scan','Escrever no tablet'])test(`new → ${mode} reuses the case and capture flow`,async()=>{
-  const ui=await pilot({startHome:true});await click(ui,'Nova correção');await ui.click('Corrigir com SPECIALIZED');await ui.click('Foto / scan ou escrita digital');const code=walk(ui.root).find(n=>n.tag==='input');code.value='EXAM-NEW';const question=walk(ui.root).find(n=>n.tag==='select');question.value='ITA2025F2Q1';await click(ui,mode);await click(ui,'Continuar');assert.equal(ui.root.dataset.view,'workspace');assert.match(ui.window.history.url,/case_id=case_c/);assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,1);modern(ui);
+  const ui=await pilot({startHome:true});await click(ui,'Nova');await ui.click('Corrigir com SPECIALIZED');await ui.click('Foto / scan ou escrita digital');const code=walk(ui.root).find(n=>n.tag==='input');code.value='EXAM-NEW';const question=walk(ui.root).find(n=>n.tag==='select');question.value='ITA2025F2Q1';await click(ui,mode);await click(ui,'Continuar');assert.equal(ui.root.dataset.view,'workspace');assert.match(ui.window.history.url,/case_id=case_c/);assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,1);modern(ui);
   if(mode==='Escrever no tablet')assert.match(walk(ui.root).find(n=>n.tag==='iframe').src,/\/capture\?embedded=1/);else assert.match(text(ui.root),/Fotografar página/);
 });
 
@@ -45,7 +59,7 @@ test('queue paginates at 50, preserves filters and never hydrates list rows',asy
 });
 
 test('queue next uses exactly the server priority used by Home',async()=>{
-  const ui=await pilot({startHome:true,homeSummary:{counts:{},priority_cases:[{case_id:'case_'+'a'.repeat(32)}],exam_progress:[]}});await click(ui,'Ver fila');await click(ui,'Corrigir próxima');assert.match(ui.window.history.url,/case_id=case_a/);assert.equal(ui.calls.filter(c=>c.url==='/tme/home-summary?period=all').length,1);
+  const ui=await pilot({startHome:true,homeSummary:{counts:{},priority_cases:[{case_id:'case_'+'a'.repeat(32)}],exam_progress:[]}});await click(ui,'Fila');await click(ui,'Corrigir próxima');assert.match(ui.window.history.url,/case_id=case_a/);assert.equal(ui.calls.filter(c=>c.url==='/tme/home-summary?period=all').length,1);
 });
 
 for(const [view,message]of [['queue','Não foi possível carregar a fila.'],['exams','Não foi possível carregar o progresso das provas.'],['results','Não foi possível carregar os resultados.']])test(`${view} has a domain error and retry without technical data`,async()=>{
