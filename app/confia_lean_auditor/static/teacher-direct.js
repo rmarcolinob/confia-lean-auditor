@@ -122,7 +122,9 @@
         status.textContent=`Identifique o item no início da linha (por exemplo, [${itemIds[0]}] resposta) ou selecione um único item.`;
     }
     function choose(value){
-      if(busy)return;mode=value;recognized=null;attempt=null;attemptText=null;auditKey=null;check.checked=false;solution.readOnly=false;result.replaceChildren();
+      if(busy)return;mode=value;recognized=null;attempt=null;attemptText=null;auditKey=null;check.checked=false;
+      if(diagramCheck)diagramCheck.checked=false; // Changing mode/item requires renewed visual confirmation.
+      solution.readOnly=false;result.replaceChildren();
       status.textContent=value==='image'
         ?'Selecione uma foto ou PDF e transcreva a solução; sem reconhecimento manuscrito automático.'
         :'Somente o texto digital será corrigido; nenhum arquivo será interpretado.';update();
