@@ -31,6 +31,34 @@
       :[];
     const itemsAvailable=!isTmeScope||itemIds.length>0&&itemIds.length===tmeItemIds.length;
     const itemSelect=isTmeScope?n('select'):null;
+    const p2Graphic=!dynamic&&actualProblemId==='TME2026P2';
+    const diagramBox=p2Graphic?n('fieldset'):null;
+    const diagramCheck=p2Graphic?n('input'):null;
+    const diagramInputs={};
+    if(diagramBox){
+      diagramBox.className='tme-p2-diagram';
+      diagramBox.setAttribute('aria-label','Transcrição estruturada do desenho P2(a)');
+      diagramBox.append(n('legend','Transcrição conferida das posições do desenho P2(a)'),
+        n('p','Informe apenas os números efetivamente visíveis na imagem do aluno. Campos vazios permanecem desconhecidos; não complete o desenho com o gabarito.'));
+      const positions=['center','A','B','C','D','E','F','G','H'];
+      for(const position of positions){
+        const input=n('input');input.type='number';input.min='-1000000';
+        input.max='1000000';input.step='1';input.placeholder='—';
+        input.setAttribute('aria-label','Posição do desenho '+position);
+        diagramInputs[position]=input;
+        diagramBox.append(field(position==='center'?'Centro X':position,input));
+        input.addEventListener('input',()=>{
+          diagramCheck.checked=false;check.checked=false;
+          attempt=null;attemptText=null;auditKey=null;
+          result.replaceChildren();update();
+        });
+      }
+      diagramCheck.type='checkbox';diagramCheck.setAttribute('aria-label',
+        'Conferi cada número do desenho com o original do aluno');
+      diagramCheck.addEventListener('change',update);
+      diagramBox.append(field('Conferi cada número do desenho com o original do aluno',diagramCheck));
+      uploads.append(diagramBox);
+    }
     if(itemSelect){
       itemSelect.setAttribute('aria-label','Item da resolução TME');
       for(const [value,label] of [
@@ -57,6 +85,8 @@
       // the reading while preserving the original. This is NOT automatic OCR.
       digital.hidden=mode==='image'&&!recognized&&!original;
       uploads.hidden=mode==='digital';
+      if(diagramBox)diagramBox.hidden=!(mode==='image'&&original&&
+        original.type!=='application/pdf'&&itemSelect?.value==='a');
       readingHelp.textContent=mode==='image'
         ?'Original anexado: transcreva fielmente a solução depois de conferi-la com a imagem/PDF. A correção usará o texto confirmado e preservará o original; não há reconhecimento automático neste percurso.'
         :'Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.';
@@ -64,6 +94,12 @@
       const explicitHeaders=solution.value.split(/\r?\n/).map(line=>
         /^\s*(?:\[([a-d])\]|\(([a-d])\)|([a-d])\)|Item\s+\(([a-d])\))(?=\s|$)/i.exec(line))
         .filter(Boolean).map(match=>match.slice(1).find(Boolean).toLowerCase());
+      const diagramValues=Object.values(diagramInputs).map(input=>String(input.value||'').trim());
+      const diagramHasNumbers=diagramValues.some(Boolean);
+      const diagramInvalid=diagramValues.some(value=>value!=='' &&
+        (!Number.isInteger(Number(value))||Math.abs(Number(value))>1000000));
+      const diagramRequired=Boolean(diagramBox&&!diagramBox.hidden&&diagramHasNumbers);
+      const diagramUnconfirmed=diagramRequired&&!diagramCheck.checked;
       const missingItemHeader=itemSelect?.value==='complete' &&
         !explicitHeaders.some(id=>itemIds.includes(id));
       const invalidItemHeader=itemSelect?.value==='complete' &&
@@ -71,8 +107,12 @@
       submit.disabled=busy||!ready()||!check.checked||
         (!recognized&&mode==='image'&&!original)||!solution.value.trim()||
         Boolean(itemSelect&&!itemSelect.value)||!itemsAvailable||
-        missingItemHeader||invalidItemHeader;
-      if(!itemsAvailable)
+        missingItemHeader||invalidItemHeader||diagramInvalid||diagramUnconfirmed;
+      if(diagramInvalid)
+        status.textContent='Transcreva somente números inteiros visíveis no desenho.';
+      else if(diagramUnconfirmed)
+        status.textContent='Confirme que as posições do desenho correspondem à imagem do aluno.';
+      else if(!itemsAvailable)
         status.textContent='Os itens da pauta estão indisponíveis no catálogo; atualize o problema antes de corrigir.';
       else if(invalidItemHeader)
         status.textContent='A resposta contém um item que não pertence à pauta deste problema.';
@@ -89,6 +129,10 @@
     check.addEventListener('change',update);solution.addEventListener('input',()=>{check.checked=false;attempt=null;attemptText=null;auditKey=null;result.replaceChildren();update();});
     async function selectFile(input){
       if(busy)return;choose('image');release();preview.replaceChildren();original=input.files?.[0]||null;
+      if(diagramBox){
+        for(const control of Object.values(diagramInputs))control.value='';
+        diagramCheck.checked=false;
+      }
       if(!original)return;
       if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(original.type)||original.size>20*1024*1024){input.value='';original=null;status.textContent='Use PDF, JPG, PNG ou WebP de até 20 MiB.';return;}
       previewUrl=URL.createObjectURL(original);const view=n(original.type==='application/pdf'?'iframe':'img');view.src=previewUrl;view.title='Solução original';view.alt='Solução original';view.style.width='100%';view.style.maxHeight='32rem';if(original.type==='application/pdf')view.style.height='32rem';
@@ -133,8 +177,23 @@
         if(!recognized && (!attempt||attemptText!==solution.value)){
           status.textContent='Preservando solução digital…';
           const originalDocument=mode==='image'&&!recognized?await originalPayload(original):null;
+          const diagramValues=Object.fromEntries(Object.entries(diagramInputs)
+            .map(([name,input])=>[name,String(input.value||'').trim()]));
+          const diagramProvided=diagramBox&&!diagramBox.hidden&&
+            Object.values(diagramValues).some(Boolean)&&diagramCheck.checked;
+          const diagramState=diagramProvided?{
+            state:{
+              center:diagramValues.center===''?null:Number(diagramValues.center),
+              positions:Object.fromEntries(Object.entries(diagramValues)
+                .filter(([name,value])=>name!=='center'&&value!=='')
+                .map(([name,value])=>[name,Number(value)]))
+            },
+            source:{source_ref:'original_1.bin',image_ref:'original_1.bin',
+              page_index:0,confirmed:true,origin:'student'}
+          }:null;
           attempt=await request('/tme/direct-solutions',{problem_id:pid(),external_candidate_ref:'SOL-'+root.crypto.randomUUID(),solution:solution.value,
         ...(originalDocument?{original:originalDocument}:{}),
+        ...(diagramState?{tme_diagrams:[diagramState]}:{}),
         ...(itemSelect?.value&&itemSelect.value!=='complete'
           ?{tme_item_id:itemSelect.value}:{}),
         allow_preparation_review:true,policy_profile:'SCHOOL_EXAM'});attemptText=solution.value;
