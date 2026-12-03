@@ -21,8 +21,8 @@ function setup(){
     ConfIAReport:{presentation:{
       rubricItems:record=>record.rubric_assessment?.items||[],
       isDecided:item=>typeof item.points==='number'&&Number.isFinite(item.points),
-      renderTechnicalDetails:()=>new Element('details'),
-      renderEnvironment:()=>new Element('details'),
+      renderTechnicalDetails:()=>{const e=new Element('details');e.className='technical-details';return e;},
+      renderEnvironment:()=>{const e=new Element('details');e.className='analysis-environment';return e;},
     }},
   };
   const document={createElement:tag=>new Element(tag)};
@@ -98,7 +98,9 @@ test('DYNAMIC 10/10 harmoniza cartão, critérios em células e auditoria recolh
   assert.equal(panels[0].open,false);
   assert.equal(matching(panels[0],'independent-review').length,1);
   assert.equal(matching(panels[0],'dynamic-reconciliation').length,1);
-  assert.equal(matching(host,'technical-details').length,0); // Fake tech details have no class
+  assert.equal(matching(host,'technical-details').length,1);
+  assert.equal(matching(host,'technical-details')[0].open,false,
+    'JSON técnico permanece disponível, mas recolhido');
   assert.ok(!walk(host).some(x=>x.textContent==='Critérios da primeira análise'));
 });
 
