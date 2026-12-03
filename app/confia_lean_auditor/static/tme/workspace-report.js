@@ -88,7 +88,11 @@
       const heading=n("summary");
       heading.append(n("span",label,"criterion-label"),n("strong",points,"criterion-score"));
       row.append(heading);
-      if(top&&decision.needs_review)row.append(n("p",`Revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`));
+      if(top&&decision.needs_review)row.append(n("p",
+        decision.status==="decided"&&decision.points_awarded!=null
+          ?`Pontuação determinada: ${fmt(decision.points_awarded)} / ${fmt(decision.max_points)}. Conferência docente recomendada.`
+          :`Pontuação não determinada — revisão necessária. Pontos confirmados: ${fmt(decision.known_points)}; possíveis: ${fmt(decision.possible_points)}.`
+      ));
       if(top&&decision.carry_forward_applied)row.append(n("p","Crédito pela continuidade coerente do raciocínio anterior."));
       const stages=top?n("div",null,"tme-correction-stages"):null;
       const target=stages||row;
