@@ -32,10 +32,11 @@ def post(client, url, body, status=200):
     return response.json()
 
 
-def receive(client, problem, text, original=None, *, tme_item_id=None):
+def receive(client, problem, text, original=None, *, tme_item_id=None, tme_diagrams=None):
     body=dict(problem_id=problem,external_candidate_ref='SYNTHETIC-DIRECT',solution=text,allow_preparation_review=True)
     if original:body['original']=original
     if tme_item_id is not None:body['tme_item_id']=tme_item_id
+    if tme_diagrams is not None:body['tme_diagrams']=tme_diagrams
     return post(client,'/tme/direct-solutions',body,201)
 
 
@@ -212,3 +213,66 @@ def test_all_five_accept_image_preserved_with_confirmed_manual_reading(direct,n)
     run=audit(client,case)
     assert run['status']=='COMPLETED'
     assert run['source']['provenance']['revision']['segments'][0]['text'].startswith('[a]')
+
+
+def _verified_p2_drawing():
+    from test_tme_accepted_integration import CASES
+    diagram=CASES[2]['a_text_plus_diagram']['solution']['a']['diagrams'][0].copy()
+    diagram['source']=dict(source_ref='original_1.bin',image_ref='original_1.bin',
+                           page_index=0,confirmed=True,origin='student')
+    return diagram
+
+
+def test_p2_confirmed_image_diagram_is_graded_from_real_structured_source(direct):
+    """P2 drawing is a confirmed transcription, not a model-made image guess."""
+    from test_tme_full_exam import png
+    from test_tme_accepted_integration import CASES
+    client, _, _ = direct
+    raw=png('blue')
+    original=dict(media_type='image/png',
+                  content_base64=base64.b64encode(raw).decode())
+    source=CASES[2]['a_text_plus_diagram']['solution']['a']
+    diagram=_verified_p2_drawing()
+    case=receive(client,'TME2026P2',source['text'],original,
+                 tme_item_id='a',tme_diagrams=[diagram])
+    base,tid,h=history(client,case)
+    segment=h['revisions'][-1]['segments'][0]
+    assert segment['tme_item_id']=='a'
+    assert segment['tme_diagrams']==[diagram]
+    assert client.get(base+'/original-document').content==raw
+    run=audit(client,case)
+    assert run['result']['context']['use_lean'] is True
+    item=next(i for i in run['result']['assessment']['items'] if i['item_id']=='a')
+    assert item['status']=='decided'
+    assert float(item['points_awarded'])==5
+    records=[r for r in run['result']['bridge']['auditor']['records']
+             if r['claim_type']=='diagram_state']
+    assert len(records)==1
+    assert records[0]['source']['confirmed'] is True
+    assert records[0]['source']['origin']=='student'
+
+
+@pytest.mark.parametrize('change',[
+    'missing_original','wrong_problem','wrong_item','unconfirmed',
+    'wrong_source_ref','wrong_page','pdf',
+])
+def test_p2_structured_diagram_cannot_be_fabricated_or_misbound(direct,change):
+    from test_tme_full_exam import png,pdf
+    client, _, _ = direct
+    diagram=_verified_p2_drawing()
+    raw=pdf(2) if change=='pdf' else png('blue')
+    original=dict(media_type='application/pdf' if change=='pdf' else 'image/png',
+                  content_base64=base64.b64encode(raw).decode())
+    body=dict(problem_id='TME2026P2',external_candidate_ref='BAD-DIAGRAM',
+              tme_item_id='a',solution='Informações matemáticas do desenho.',
+              original=original,tme_diagrams=[diagram])
+    if change=='missing_original':body.pop('original')
+    elif change=='wrong_problem':body['problem_id']='TME2026P3'
+    elif change=='wrong_item':body['tme_item_id']='b'
+    elif change=='unconfirmed':body['tme_diagrams'][0]['source']['confirmed']=False
+    elif change=='wrong_source_ref':body['tme_diagrams'][0]['source']['source_ref']='not-the-original'
+    elif change=='wrong_page':body['tme_diagrams'][0]['source']['page_index']=7
+    before=client.get('/tme/cases').json()
+    resp=client.post('/tme/direct-solutions',json=body)
+    assert resp.status_code==422,resp.text
+    assert client.get('/tme/cases').json()==before
