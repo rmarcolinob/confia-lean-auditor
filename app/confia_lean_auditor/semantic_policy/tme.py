@@ -1,7 +1,8 @@
 """Semantic B opinions on unsettled obligations; PautaEngine remains the only scorer."""
 from .service import assess, VERSION, specialized_policy
 from confia_lean_auditor.rubric.pauta.engine import PautaEngine
-from .tme_context import accepted_contexts, obligation_contexts, quotes_in_context
+from .tme_context import accepted_contexts, obligation_contexts, partition_quotes
+from .minimal_review import digest
 
 
 class MinimalEvidencePolicy:
@@ -51,8 +52,23 @@ def apply(config, bridge, solution, statement, *, provider=None, item_sources=No
                 rubric=config.model_dump(mode='json'), evidence=[r.model_dump(mode='json') for r in candidates],
                 accepted_item_evidence=local,
                 checks=e.model_dump(mode='json'), reason='formal_obligation_not_satisfied'),provider)
-            if local and trace['decision'] != 'review' and not quotes_in_context(trace, local):
-                trace.update(decision='review', error_type='QuoteOutsideAuthorizedItem', error_stage='semantic_fallback')
+            if local and trace['decision'] != 'review':
+                approved, unauthorized = partition_quotes(trace, local, solution)
+                if unauthorized:
+                    if trace['decision'] == 'not_met' and approved:
+                        # Negative findings concern missing work in authorized
+                        # sources. An auxiliary quote from another item must
+                        # not make a grounded, local "not_met" look like a
+                        # provider outage. Exclude unapproved quotes from the
+                        # accepted evidence; keep the raw reply in the trace.
+                        trace['quotes'] = approved
+                        trace['excluded_quote_sha256'] = [digest(q['text']) for q in unauthorized]
+                        trace['quote_scope'] = 'negative_local_only'
+                    else:
+                        # Positive credit and verdicts without any authorized
+                        # source must still fail closed.
+                        trace.update(decision='review', error_type='QuoteOutsideAuthorizedItem',
+                                     error_stage='semantic_fallback')
             status={'met':'supported','not_met':'refuted','review':'technical_error' if trace.get('error_type') else 'indeterminate'}[trace['decision']]
             e=e.model_copy(update=dict(status=status,origin='semantic',verification_source='semantic',
                 attributable_to_student=True, grounding_status='grounded',
