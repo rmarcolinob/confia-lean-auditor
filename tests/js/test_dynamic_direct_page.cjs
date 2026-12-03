@@ -6,11 +6,11 @@ const field=(ui,label)=>walk(ui.root).find(n=>n.attributes['aria-label']===label
 const button=(ui,label)=>walk(ui.root).find(n=>n.tag==='button'&&n.textContent===label);
 function fill(ui,label,value){const el=field(ui,label);assert(el,label);el.value=value;el.handlers.input?.();return el;}
 async function screen({existing=null,failure=false}={}){
- let doc=existing,accepted=false;const writes=[];
+ let doc=existing,accepted=false,lastRun=null,review=null,reconciliation=null;const writes=[];
  const ui=await pilot({initialSearch:'?view=new&mode=dynamic'+(existing?'&problem_id='+pid:''),mockFetch:async(url,options)=>{
   if(url==='/dynamic/capabilities')return reply({rubric_suggestion_configured:false});
   if(url.startsWith('/dynamic/problems')){
-   if(!options.body)return reply(doc);const body=JSON.parse(options.body);writes.push({url,body,method:options.method});
+   if(!options.body)return reply(url==='/dynamic/problems'?(doc?[doc]:[]):doc);const body=JSON.parse(options.body);writes.push({url,body,method:options.method});
    if(failure)return {ok:false,json:async()=>({detail:'Falha de armazenamento'})};
    if(url==='/dynamic/problems')doc={revision:1,problem:{problem_id:pid},statements:[{...body,version_number:1}],rubrics:[],current_configuration:null};
    else if(url.endsWith('/statements')){assert.equal(body.expected_revision,doc.revision);doc={...doc,revision:doc.revision+1,statements:[...doc.statements,{...body,version_number:doc.statements.length+1}],current_configuration:null};}
@@ -19,12 +19,32 @@ async function screen({existing=null,failure=false}={}){
    return reply(doc);
   }
   if(url==='/tme/direct-solutions'){writes.push({url,body:JSON.parse(options.body)});return reply({case_id:cid,problem_id:pid});}
+  // A successful direct correction navigates to the shared teacher workspace.
+  // Model that real case instead of accidentally returning a legacy TME case.
+  if(url===`/tme/cases/${cid}`)return reply({
+   case_id:cid,problem_id:pid,submission_id:'sub_'+'e'.repeat(32),
+   source_mode:'TEXT',data_origin:'synthetic_demo',
+   dynamic_context:{problem_id:pid,statement_version:1,
+     rubric_id:doc?.rubrics?.at(-1)?.rubric_id||'r'}
+  });
+  if(url===`/tme/cases/${cid}/submission`)return reply({submission:{page_images:[{page_index:0}]}});
+  if(url===`/tme/cases/${cid}/original-text`)return reply({text:'x=5'});
+  if(url===`/tme/cases/${cid}/decision`)return reply(null);
   if(url.endsWith('/transcriptions'))return reply([{transcription:{transcription_id:'tr_demo'}}]);
   if(url.endsWith('/transcriptions/tr_demo'))return reply({transcription:{transcription_id:'tr_demo'},revisions:[{revision_number:1,segments:[{kind:'text',text:'x=5'}]}],acceptances:accepted?[{revision_number:1,acceptance_id:'accepted'}]:[]});
   if(url.endsWith('/accept')){accepted=true;return reply({acceptance:{acceptance_id:'accepted'}});}
-  if(url.endsWith('/audits')&&options.body)return reply({engine_mode:'DYNAMIC',audit_run_id:'audit',status:'COMPLETED',stale:false,result:{engine_mode:'DYNAMIC',problem_id:pid,score:null,max_score:10,review_required:true,analysis:{claims:[]},uncertainty:['Provider desligado'],rubric_assessment:{items:[]}}});
-  if(url.endsWith('/independent-reviews'))return reply(options.body?{review:{review_id:'review'},stale:false}:[]);
-  if(url.endsWith('/reconciliations'))return reply(options.body?{reconciliation:{reconciled_suggested_score:null,review_required:true,criteria:[]},stale:false}:[]);
+  if(url.endsWith('/audits')&&options.body){lastRun={engine_mode:'DYNAMIC',audit_run_id:'audit',status:'COMPLETED',stale:false,result:{engine_mode:'DYNAMIC',problem_id:pid,score:null,max_score:10,review_required:true,analysis:{claims:[]},uncertainty:['Provider desligado'],rubric_assessment:{items:[]}}};return reply(lastRun);}
+  if(url.endsWith('/audits'))return reply(lastRun?[lastRun]:[]);
+  if(url.endsWith('/independent-reviews')){
+   if(options.body)review={review:{review_id:'review',status:'COMPLETED',comparison:{conflicting_criteria:[],agreement_count:0,criteria:[]},phase_a:{criterion_reviews:[],warnings:[]}},stale:false};
+   return reply(options.body?review:(review?[review]:[]));
+  }
+  if(url.endsWith('/reconciliations')){
+   if(options.body)reconciliation={reconciliation:{reconciled_suggested_score:null,review_required:true,criteria:[],review_reasons:[],policy_profile:'SCHOOL_EXAM'},stale:false};
+   return reply(options.body?reconciliation:(reconciliation?[reconciliation]:[]));
+  }
+  if(url===`/dynamic/attempts/${cid}/policy`)return reply({policy_profile:'SCHOOL_EXAM'});
+  if(url===`/dynamic/attempts/${cid}/human-decisions`)return reply([]);
  }});
  return {ui,writes,getDoc:()=>doc};
 }
@@ -37,19 +57,23 @@ test('all sections exist on first page; points and explicit version approval gat
  draft(ui);fill(ui,'Critério criterion_1: pontos','9.99');assert(button(ui,'Aprovar rubrica').disabled);assert.match(text(ui.root),/9,99 \/ 10/);
  fill(ui,'Critério criterion_1: pontos','10');await ui.click('Aprovar rubrica');assert.equal(writes.length,2);assert(!writes.some(w=>w.url.endsWith('/approve')));assert.match(text(ui.root),/Preparação pendente/);
  const ack=field(ui,'Li os avisos da rubrica');ack.checked=true;ack.handlers.change();await ui.click('Aprovar rubrica');assert.equal(writes.length,3);assert.equal(getDoc().rubrics.at(-1).status,'APPROVED');
- fill(ui,'Critério criterion_1: descrição','Nova descrição explícita.');assert.match(text(ui.root),/Aprovação pendente/);assert(button(ui,'Corrigir solução').disabled);
+ fill(ui,'Critério criterion_1: descrição','Nova descrição explícita.');assert.match(text(ui.root),/Alterações exigem nova aprovação da rubrica/);assert(button(ui,'Corrigir solução').disabled);
  await approve(ui);assert.equal(getDoc().rubrics.length,2);assert.equal(getDoc().rubrics[0].criteria[0].description,'Isolar a incógnita por operações equivalentes.');
  assert(!writes.some(w=>/assessments|publish|release/.test(w.url)));
 });
-test('digital DYNAMIC executes shared pipeline and shows pending result on the same page',async()=>{
+test('digital DYNAMIC executes shared pipeline and opens the shared workspace',async()=>{
  const {ui,writes}=await screen();draft(ui);await approve(ui);await ui.click('Solução já digital');fill(ui,'Solução já digital','x=5');
  const check=field(ui,'Confirmo o texto da solução');check.checked=true;check.handlers.change();assert(!button(ui,'Corrigir solução').disabled);
  await walk(ui.root).find(n=>n.tag==='form').handlers.submit({preventDefault(){}});
- assert.equal(ui.root.dataset.view,'new');assert.equal(ui.window.history.url,`/tme?view=new&mode=dynamic&problem_id=${pid}`);
+ assert.equal(ui.root.dataset.view,'workspace');
+ assert.match(ui.window.history.url,new RegExp('case_id='+cid));
+ assert(!/Não foi possível carregar esta etapa/.test(text(ui.root)));
  assert(ui.calls.some(c=>c.url.endsWith('/audits')&&c.options.method==='POST'));
  assert(ui.calls.some(c=>c.url.endsWith('/independent-reviews')&&c.options.method==='POST'));
  assert(ui.calls.some(c=>c.url.endsWith('/reconciliations')&&c.options.method==='POST'));
- assert.match(text(ui.root),/Resultado da correção/);assert.match(text(ui.root),/Provider desligado/);assert(ui.reports.some(r=>r.data.score===null));
+ assert.match(text(ui.root),/Provider desligado/);
+ assert(ui.reports.some(r=>r.data.score===null),
+   'O resultado do motor, mesmo inconclusivo, deve aparecer no workspace');
  assert(!ui.calls.some(c=>c.options.method==='POST'&&/decision|release|publish/.test(c.url)));
  const input=writes.find(w=>w.url==='/tme/direct-solutions').body;assert.equal(input.solution,'x=5');assert(!input.original);
 });
