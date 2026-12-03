@@ -1,7 +1,7 @@
 """Teacher intake only: existing cases, immutable sources and audit services."""
 from typing import Literal, Optional
 from types import SimpleNamespace
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
@@ -14,6 +14,7 @@ from .models import CaseCreate
 from .store import case_store
 from .exam_models import OriginalUpload
 from .exam_capture import prepare, CaptureError
+from .p2_diagram import DiagramSubmission
 
 router = APIRouter()
 
@@ -24,6 +25,9 @@ class DirectSolution(SubmissionModel):
     solution: str = Field(min_length=1, max_length=20000)
     original: Optional[OriginalUpload] = None
     tme_item_id: Optional[Literal['a', 'b', 'c', 'd']] = None
+    # Human-confirmed transcription of the student's P2(a) drawing.
+    # This is not OCR and must reference an original student image.
+    tme_diagrams: Optional[list[DiagramSubmission]] = Field(default=None, max_length=8)
     allow_preparation_review: bool = False
     policy_profile: Literal['FORMATIVE_LIST', 'SCHOOL_EXAM'] = 'SCHOOL_EXAM'
 
@@ -32,6 +36,21 @@ class DirectSolution(SubmissionModel):
     def nonblank(cls, value):
         if not value.strip(): raise ValueError('empty solution')
         return value
+
+    @model_validator(mode='after')
+    def diagram_source(self):
+        if self.tme_diagrams is not None:
+            if (not self.tme_diagrams or self.problem_id != 'TME2026P2'
+                    or self.tme_item_id != 'a' or self.original is None
+                    or self.original.media_type == 'application/pdf'):
+                raise ValueError('P2(a) diagram requires a confirmed image and item scope')
+            for diagram in self.tme_diagrams:
+                source = diagram.source
+                if (not source.confirmed or source.origin != 'student'
+                        or source.page_index != 0 or source.source_ref != 'original_1.bin'
+                        or source.image_ref != 'original_1.bin'):
+                    raise ValueError('Unconfirmed or unbound P2 student diagram')
+        return self
 
 
 def receive(body, user):
@@ -65,6 +84,8 @@ def receive(body, user):
     )
     if body.tme_item_id is not None:
         segment['tme_item_id'] = body.tme_item_id
+    if body.tme_diagrams is not None:
+        segment['tme_diagrams'] = [diagram.model_dump(mode='json') for diagram in body.tme_diagrams]
     guarded(store().create_transcription, receipt.submission_id,
         CreateTranscriptionRequest(
             reviewer_reference=user.user_id, segments=[segment]
