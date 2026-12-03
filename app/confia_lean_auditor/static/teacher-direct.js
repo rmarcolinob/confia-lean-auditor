@@ -18,7 +18,8 @@
     const camera=n('input');camera.type='file';camera.accept='image/*';camera.setAttribute('capture','environment');camera.setAttribute('aria-label','Tirar foto da solução');
     const photoButton=n('button','Foto ou upload'),textButton=n('button','Solução já digital');
     for(const button of [photoButton,textButton]){button.type='button';button.className='tme-button secondary';}
-    const uploads=n('div');uploads.append(field('Tirar foto',camera),field('Fazer upload · PDF, JPG, PNG ou WebP',file),preview);
+    const uploads=n('div');uploads.className='direct-uploads';digital.className='direct-reading';preview.className='direct-preview';uploads.append(field('Tirar foto',camera),field('Fazer upload · PDF, JPG, PNG ou WebP',file),preview);
+    if(root.ConfiaTmeHome?.icon){photoButton.prepend(root.ConfiaTmeHome.icon('camera'));textButton.prepend(root.ConfiaTmeHome.icon('file-text'));}
     const submit=n('button','Corrigir solução');submit.type='submit';submit.className='tme-button';
     const readingHelp=n('p','Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.');
     digital.append(readingHelp,field('Solução já digital',solution),field('Confirmo que este texto corresponde à solução a corrigir',check));

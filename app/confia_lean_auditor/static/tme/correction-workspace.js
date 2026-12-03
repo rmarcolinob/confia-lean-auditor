@@ -29,12 +29,12 @@
     const header = n("header", null, "case-context"), siblings = c.exam_submission_id ? cases.filter(item=>item.exam_submission_id===c.exam_submission_id).sort((a,b)=>a.question_order-b.question_order) : relatedCases(c,cases), line = n("div",null,"case-title-line");
     const goBack = button("←",back,"workspace-back secondary"); goBack.setAttribute("aria-label",c.exam_submission_id?"Voltar às páginas e associações":"Voltar para fila"); goBack.disabled=busy; goBack.replaceChildren(root.ConfiaTmeHome.icon("back"));
     const pill = n("span",status(c),"status"); pill.dataset.kind = ["Finalizada","Confirmada"].includes(status(c))?"success":status(c)==="Inconclusiva"?"pending":"info";
-    line.append(goBack,n("h1",displayExamName(c.external_candidate_ref)),pill);
+    line.append(goBack,n("h1",c.exam_submission_id?displayExamName(c.external_candidate_ref):c.dynamic_context?"Correção DYNAMIC":"Correção SPECIALIZED"),pill);
     if(c.data_origin==="synthetic_demo")line.append(n("small","CASO SINTÉTICO · transcrição importada"));
     if(c.demo_sample_groups?.length)line.append(n("small","AMOSTRA VISUAL · "+c.demo_sample_groups.join(", ")));
     const info = n("div",null,"case-information");
     // The catalog is not a roster: count only real, distinct CorrectionCases.
-    info.append(n("strong",`Questão ${question(c)||c.problem_id}`),n("span",`${siblings.length} ${siblings.length===1?"questão disponível":"questões disponíveis"}`,"known-questions"),n("span",c.dynamic_context?(c.display_title||"Questão inédita"):c.problem_id),n("span",c.exam_submission_id?"Prova completa":c.source_mode==="TEXT"?"Resolução textual":c.source_mode==="IMAGE_SCAN"?"Foto / scan":"Escrita digital","case-source"));
+    info.append(n("span",displayExamName(c.external_candidate_ref),"case-exam"),n("strong",`Questão ${question(c)||c.problem_id}`),n("span",`${siblings.length} ${siblings.length===1?"questão disponível":"questões disponíveis"}`,"known-questions"),n("span",c.dynamic_context?(c.display_title||"Questão inédita"):c.problem_id),n("span",c.exam_submission_id?"Prova completa":c.source_mode==="TEXT"?"Resolução textual":c.source_mode==="IMAGE_SCAN"?"Foto / scan":"Escrita digital","case-source"));
     header.dataset.questionCount=String(siblings.length);
     header.append(line,info,QuestionNavigator(c,siblings,status,open,busy),steps(active)); return header;
   }
@@ -67,7 +67,7 @@
       if (!content.isConnected || !root.getComputedStyle) return;
       const top=rich.getBoundingClientRect().top, full=rich.getBoundingClientRect().height;
       const compact=Boolean(root.matchMedia?.("(max-width: 767px)").matches);
-      let limit=parseFloat(root.getComputedStyle(content).fontSize)*(compact?4.65:6);
+      let limit=saved.dashboard && isDesktop() ? 220 : parseFloat(root.getComputedStyle(content).fontSize)*(compact?4.65:6);
       for (const math of rich.querySelectorAll(".katex")) {
         const box=math.getBoundingClientRect(), start=box.top-top, end=box.bottom-top;
         if (start<limit && end>limit) limit=start>1?start:end;
@@ -75,9 +75,25 @@
       content.style.maxHeight=saved.statementOpen?"none":`${limit}px`;
       content.dataset.clipped=String(!saved.statementOpen && full>limit+1);
     };
-    const toggle=button("",()=>{saved.statementOpen=!saved.statementOpen;update();});
+    const toggle=button("",()=>{section.revealContent?.();saved.statementOpen=!saved.statementOpen;update();});
     const update=()=>{content.classList.toggle("expanded",Boolean(saved.statementOpen));toggle.textContent=saved.statementOpen?"Recolher enunciado":"Ver enunciado completo";toggle.setAttribute("aria-expanded",String(Boolean(saved.statementOpen)));section.updateStatementLayout();};
-    toggle.setAttribute("aria-controls",content.id);update();heading.append(n("h2","Enunciado"),toggle);section.append(heading,content);return section;
+    toggle.setAttribute("aria-controls",content.id);update();const title=n("h2","Enunciado"); title.prepend(root.ConfiaTmeHome.icon("document"));heading.append(title,toggle);section.append(heading,content);return section;
+  }
+  function RetractablePanel({panel,header,body,saved,key,label,defaultCollapsed=false,onChange}) {
+    const toggle=button("",()=>setCollapsed(!body.hidden),"secondary panel-toggle");
+    body.id ||= `panel-${key}`;
+    toggle.setAttribute("aria-controls",body.id);
+    toggle.replaceChildren(root.ConfiaTmeHome.icon("chevron"));
+    const setCollapsed=(collapsed,remember=true)=>{
+      body.hidden=Boolean(collapsed);panel.dataset.collapsed=String(Boolean(collapsed));
+      toggle.setAttribute("aria-expanded",String(!collapsed));
+      const description=`${collapsed?"Mostrar":"Ocultar"} ${label}`;
+      toggle.setAttribute("aria-label",description);toggle.title=description;
+      if(remember){saved[key]=Boolean(collapsed);onChange?.(Boolean(collapsed));}
+    };
+    header.append(toggle);
+    setCollapsed(saved[key] ?? defaultCollapsed,false);
+    return ()=>setCollapsed(false);
   }
   const isDesktop = () => Boolean(root.matchMedia?.("(min-width: 1100px)").matches);
   const originalFitMode = saved => saved.fitMode || (isDesktop() ? "page" : "width");
@@ -115,5 +131,5 @@
     viewport.addEventListener("pointermove",event=>{if(start){viewport.scrollLeft=start.left+start.x-event.clientX;viewport.scrollTop=start.top+start.y-event.clientY;}});
     const stop=()=>{start=null;}; for(const event of ["pointerup","pointercancel","lostpointercapture"])viewport.addEventListener(event,stop);
   }
-  root.ConfiaCorrectionWorkspace={displayExamName,reserveDecisionSpace,CorrectionHeader,QuestionNavigator,ProblemStatement,attachPan,layoutOriginal,relatedCases,originalFitMode,isDesktop};
+  root.ConfiaCorrectionWorkspace={RetractablePanel,displayExamName,reserveDecisionSpace,CorrectionHeader,QuestionNavigator,ProblemStatement,attachPan,layoutOriginal,relatedCases,originalFitMode,isDesktop};
 })(window);

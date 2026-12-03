@@ -68,7 +68,7 @@ body[data-platform-profile]:not([data-platform-profile=""]) .institutional-foote
   .platform-entry .home-quick { grid-template-columns: 1fr; }
   .platform-entry .home-action { min-height: 116px; display: grid; grid-template-columns: 36px 1fr 16px; gap: 6px 14px; align-items: center; }
   .platform-entry .home-action > .home-icon:first-child { grid-row: 1 / 3; }
-  .platform-entry .home-action strong, .platform-entry .home-action-caption { grid-column: 2; margin: 0; }
+  .platform-entry .home-action-copy { grid-column: 2; margin: 0; }
   .platform-entry .home-action > .home-icon:last-child { grid-column: 3; grid-row: 1 / 3; }
   .platform-entry .home-banner { min-height: 0; }
   .platform-entry .home-illustration { display: none; }
@@ -80,4 +80,55 @@ body[data-platform-profile]:not([data-platform-profile=""]) .institutional-foote
 }
 @media (max-width:767px) {
   #platform-header .home-brand span { max-width: 138px; font-size: var(--confia-font-caption); }
+}
+
+/* Entry repair: keep the pre-harmonization geometry and the actual QuickActions
+   DOM. Its copy wrapper, rather than its nested title, occupies the text column. */
+.platform-entry { margin-inline: auto; }
+.platform-entry .home-action { min-width: 0; }
+.platform-entry .home-action-icon {
+  grid-column: 1; grid-row: 1 / 3; display: flex;
+  align-items: center; justify-content: center; width: 100%;
+  color: var(--confia-blue);
+}
+.platform-entry .home-action-divider { display: none; }
+.platform-entry .home-action > .home-icon:last-child { align-self: center; justify-self: end; margin: 0; }
+.platform-entry .home-action-copy {
+  grid-column: 2; grid-row: 1 / 3; display: grid; gap: 6px; min-width: 0;
+}
+.platform-entry .home-action-copy > strong,
+.platform-entry .home-action-copy > .home-action-caption {
+  grid-column: 1; grid-row: auto; min-width: 0; margin: 0;
+}
+/* Palette from the existing correction dashboard (home-reference.css).
+   No changes to the entry's container, hero, typography or panel dimensions. */
+body[data-platform-profile="platform"] {
+  --confia-navy: #0A1F69; --confia-text: #18284A; --confia-muted: #465979;
+  --confia-blue: #0870D9; --confia-blue-dark: #064BA8; --confia-blue-light: #E8F3FF;
+  --confia-border: #D9E2EF; --confia-bg: #F5F8FE;
+}
+.platform-entry .home-banner::after {
+  content: ""; position: absolute; top: 0; right: 0;
+  width: 240px; aspect-ratio: 300 / 110;
+  background: url("/static/tme/home-ribbons.svg?v=teacher-home-balanced-nav-20261203") right top / contain no-repeat;
+  pointer-events: none;
+}
+.platform-entry .home-action,
+.platform-entry .home-action:active:not(:disabled) {
+  transform: none; transition: background-color 160ms ease, border-color 160ms ease;
+}
+.platform-entry .home-action:focus-visible { outline: 3px solid var(--confia-blue-dark); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .platform-entry .home-action:hover:not(:disabled) {
+    background: var(--confia-blue-light); border-color: var(--confia-blue);
+    transform: none;
+  }
+}
+@media (max-width:767px) {
+  /* Reuse the existing mobile illustration footprint for the decoration. */
+  .platform-entry .home-banner::after { width: 80px; }
+  .platform-entry .home-greeting { padding-right: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-entry .home-action { transition: none; }
 }

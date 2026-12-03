@@ -8,7 +8,9 @@ test('exam names are formatted for display without rewriting the stored code',as
   const format=ui.window.ConfiaCorrectionWorkspace.displayExamName;
   for(const [code,label] of [['prova2','Prova 2'],['prova00231','Prova 00231'],['PROVA-1','Prova 1'],['ABC-7','Prova ABC-7'],['','Prova']]) assert.equal(format(code),label);
   assert.equal(ui.calls.find(c=>c.url==='/tme/cases').options.method,undefined);
-  assert.equal(walk(ui.root).find(e=>e.tag==='h1').textContent,'Prova 1');
+  assert.equal(walk(ui.root).find(e=>e.tag==='h1').textContent,'Correção SPECIALIZED');
+  assert.match(text(find(ui,'case-information')),/Prova 1.*Questão 1/);
+  assert.equal(ui.root.dataset.layout,'dashboard');
   assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0);
 });
 

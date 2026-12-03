@@ -38,14 +38,14 @@ test('login sends only credentials and clears the password on success', async ()
 
 for (const [role, destination] of [
   ['STUDENT', '/#student/home'],
-  ['TEACHER', '/#teacher/home'],
+  ['TEACHER', '/tme?view=home'],
   ['SCHOOL_MANAGER', '/#management/home'],
   ['NETWORK_MANAGER', '/#management/home'],
 ]) test(`successful login opens the module authorized by the server: ${role}`, async () => {
   // The typed login remains aluno.demo: only the server's role determines the route.
   const ui = await login(true, role);
   assert.equal(ui.redirected, destination);
-  assert.equal(ui.reloaded, true);
+  assert.equal(ui.reloaded, role !== 'TEACHER');
   assert.equal(ui.controls['#password'].value, '');
 });
 
@@ -60,4 +60,13 @@ test('login failure reveals no role selector or credential detail', async () => 
   assert.equal(ui.controls['#password'].value, '');
   assert.equal(ui.redirected, undefined);
   assert.equal(ui.reloaded, false);
+});
+
+
+test('failed teacher login never opens the correction dashboard', async () => {
+  const ui = await login(false, 'TEACHER');
+  assert.equal(ui.redirected, undefined);
+  assert.equal(ui.reloaded, false);
+  assert.equal(ui.controls['#password'].value, '');
+  assert.equal(ui.controls['#login-error'].textContent, 'Credenciais inválidas.');
 });

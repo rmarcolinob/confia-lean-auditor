@@ -29,15 +29,18 @@
       replaceRows(currentRubric()?.criteria||[]);reading.checked=false;showWarnings();message.textContent='Sugestão recebida. Confira os critérios e aprove explicitamente.';
     }));
     const capability=n('p'),approvalState=n('p');approvalState.setAttribute('role','status');
-    rubric.append(n('h2','Rubrica'),rowHost,add,sum,suggest,capability,warnings,field('Li os avisos e assumo a revisão docente',reading),approve,approvalState);
-    const source=n('div');
-      const configFields=[
-        field('Título (opcional)',title),
-        field('Enunciado do problema',statement),
-        field('Pontuação total',total),
-        rubric
-      ];
-      const summary=n('p',null,'tme-panel');
+    const rubricHeading=n('h2','Rubrica');
+    if(root.ConfiaTmeHome?.icon)rubricHeading.prepend(root.ConfiaTmeHome.icon('clipboard'));
+    rubric.append(rubricHeading,rowHost,add,sum,suggest,capability,warnings,field('Li os avisos e assumo a revisão docente',reading),approve,approvalState);
+    const source=n('div',null,'preparation-intake');
+      const editor=n('section',null,'preparation-info-card dynamic-statement-editor');
+      const editorHeading=n('h2','Enunciado');
+      if(root.ConfiaTmeHome?.icon)editorHeading.prepend(root.ConfiaTmeHome.icon('document'));
+      editor.append(editorHeading,field('Título (opcional)',title),field('Enunciado do problema',statement),field('Pontuação total',total));
+      const configFields=[editor,rubric];
+      const summary=n('section',null,'preparation-info-card dynamic-statement-preview'),summaryHeading=n('h2','Enunciado'),summaryInfo=n('p'),summaryText=n('div',null,'dynamic-statement-text');
+      if(root.ConfiaTmeHome?.icon)summaryHeading.prepend(root.ConfiaTmeHome.icon('document'));
+      summary.append(summaryHeading,summaryInfo,summaryText);
       const edit=button('Ver ou editar problema e rubrica',()=>{
         showConfig=true;update();
       });
@@ -93,7 +96,10 @@
         back.style.display=approved&&showConfig?'':'none';
         edit.disabled=busy;
         back.disabled=busy;
-        summary.textContent=approved
+        summaryText.replaceChildren();
+        if(root.ConfiaRecognitionView?.renderMathText)root.ConfiaRecognitionView.renderMathText(summaryText,statement.value);
+        else summaryText.textContent=statement.value;
+        summaryInfo.textContent=approved
           ? `${title.value.trim()||'Questão sem título'} · ${total.value} pontos · Rubrica aprovada`
           : '';
         if(refresh)intake?.refresh();

@@ -17,13 +17,14 @@ form.addEventListener("submit", async event => {
     const user = await response.json();
     const destination = {
       STUDENT: "/#student/home",
-      TEACHER: "/#teacher/home",
+      TEACHER: "/tme?view=home",
       SCHOOL_MANAGER: "/#management/home",
       NETWORK_MANAGER: "/#management/home",
     }[user.role];
     location.replace(destination || "/");
-    // Login and the authenticated shell share /; changing only the hash does not load the shell.
-    location.reload();
+    // Hash-only destinations need to load the authenticated shell at /.
+    // The correction dashboard has its own document; let replace navigate to it.
+    if (!destination || destination.startsWith("/#")) location.reload();
   } catch (_exception) {
     document.querySelector("#password").value = "";
     error.textContent = "Não foi possível entrar. Tente novamente.";

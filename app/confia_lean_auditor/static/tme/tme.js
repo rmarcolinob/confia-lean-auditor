@@ -256,6 +256,20 @@
         return preparation.load(params.assessment_id,params.step);
       }
       if(params.step!=="advanced"){
+        page.classList.add("dynamic-preparation","teacher-preparation");
+        page.heading.prepend(window.ConfiaTmeHome.icon("sparkles"));
+        const sidebar=node("aside",undefined,"preparation-sidebar");
+        sidebar.setAttribute("aria-label","Orientações da correção");
+        const sideCard=(title,iconName)=>{
+          const card=node("section",undefined,"preparation-info-card"),heading=node("h2",title);
+          heading.prepend(window.ConfiaTmeHome.icon(iconName));card.append(heading);return card;
+        };
+        const guide=sideCard("Orientações","clipboard"),list=node("ol");
+        for(const text of ["Selecione uma questão ou cadastre o enunciado.","Confira os critérios e aprove a rubrica.","Anexe a resposta ou use a solução já digital.","Confira e confirme o texto antes de corrigir."])list.append(node("li",text));
+        guide.append(list);
+        const observation=sideCard("Observações","unknown");
+        observation.append(node("p","O fluxo DYNAMIC corrige questões inéditas com uma rubrica revisada e aprovada pelo professor."),node("p","Ao anexar uma foto ou PDF, transcreva e confirme a solução. Neste percurso, a leitura manuscrita não é automática."));
+        sidebar.append(guide,observation);page.append(sidebar);
 
         // CONFIA_MINHAS_QUESTOES
         const panel = node("section",undefined,"tme-panel");
@@ -337,7 +351,9 @@
   }
   async function newSingleCase() {
     state.view = "new"; const generation=++state.generation;
-    const box = Views.Page("Corrigir com SPECIALIZED","Selecione um problema preparado. As verificações e a pontuação serão produzidas pelo motor existente."); const form = node("form",undefined,"tme-new-form");
+    const box = Views.Page("Corrigir com SPECIALIZED","Questões preparadas · catálogo e competições");
+    box.classList.add("specialized-preparation","teacher-preparation");
+    box.heading.prepend(window.ConfiaTmeHome.icon("document"));
     const skeleton=Views.Loading();box.append(skeleton);show(box);
     const select = node("select"); select.required = true;
     const placeholder = node("option", "Selecione uma questão"); placeholder.value = ""; select.appendChild(placeholder);
@@ -364,16 +380,32 @@
     if(generation!==state.generation)return;
     box.replaceChildren(box.heading);
     select.setAttribute("aria-label","Problema preparado");
-    box.append(field("Problema preparado",select));
-    const statement=node("div",undefined,"tme-problem-preview"),intake=node("div");statement.hidden=true;box.append(statement,intake);
+    const sidebar=node("aside",undefined,"preparation-sidebar");sidebar.setAttribute("aria-label","Orientações da correção");
+    const sideCard=(title,iconName)=>{
+      const card=node("section",undefined,"preparation-info-card"),heading=node("h2",title);
+      heading.prepend(window.ConfiaTmeHome.icon(iconName));card.append(heading);return card;
+    };
+    const guide=sideCard("Orientações","clipboard"),list=node("ol");
+    for(const text of ["Selecione a questão e o item da resposta.","Anexe a foto ou PDF, ou use a solução já digital.","Confira e confirme o texto da solução.","Inicie a correção."])list.append(node("li",text));
+    guide.append(list);
+    const info=sideCard("Informações da questão","chart"),metadata=node("div",undefined,"preparation-question-tags");
+    info.append(field("Problema preparado",select),metadata);
+    const observation=sideCard("Observações","unknown");
+    observation.append(node("p","O fluxo SPECIALIZED corrige questões preparadas do catálogo, com enunciado e itens específicos."),node("p","Ao anexar uma foto ou PDF, transcreva e confirme a solução. Neste percurso, a leitura manuscrita não é automática."));
+    sidebar.append(guide,info,observation);
+    const empty=node("section",undefined,"preparation-empty");empty.append(node("h2","Escolha uma questão"),node("p","Use o campo Problema preparado para visualizar o enunciado e enviar a solução do aluno."));
+    const statement=node("div",undefined,"tme-problem-preview"),intake=node("div",undefined,"preparation-intake");statement.hidden=true;box.append(sidebar,empty,statement,intake);
     select.addEventListener("change",async()=>{
-      preparation?.cancel();intake.replaceChildren();statement.replaceChildren();statement.hidden=!select.value;
+      preparation?.cancel();intake.replaceChildren();statement.replaceChildren();statement.hidden=!select.value;empty.hidden=Boolean(select.value);metadata.replaceChildren();
       if(!select.value)return;
       const selected=state.problems?.find(p=>(p.problem_id||p.id)===select.value);
       if(!selected){
         statement.append(note("Enunciado indisponível. Selecione novamente a questão.",true));
         return;
       }
+      const identity=problemPresentation(selected);
+      metadata.append(node("span",identity.group),node("span",identity.label));
+      if(Number.isFinite(selected.max_score))metadata.append(node("span",`${selected.max_score} pontos`));
       const rendered=Workspace.ProblemStatement(
         selected,{statementOpen:true},state.presentations
       );
@@ -668,8 +700,11 @@
   async function renderCorrection() {
     const c = state.current, saved = await loadCaseData(c);
     if (state.current !== c || state.view !== "workspace") return;
+    saved.dashboard = !c.exam_submission_id; root.dataset.layout = saved.dashboard ? "dashboard" : "exam";
     state.history = saved.history; root.dataset.decisionState=saved.decision?"finalized":"active";
     const latest = saved.history?.revisions.at(-1), run = runFor(c);
+    const documentsCollapsed=Boolean(saved.decision || run?.status==="COMPLETED" && !run.stale);
+    let revealSolution=()=>{};
     // Only explicit per-segment item metadata from the accepted current
     // revision can authorize item-scoped teacher decisions.
     const activeSegments=(latest?.segments||[]).filter(s=>s.text||s.latex||(s.tme_diagrams||[]).length);
@@ -683,7 +718,7 @@
     const layout = node("div", undefined, "correction-workspace"), solution = card(), right = node("aside", undefined, "analysis-column");
     solution.classList.add("solution-panel"); solution.id = "solution-pane"; right.id = "analysis-pane"; right.setAttribute("aria-label", "Análise ConfIA");
     const solutionHeading = node("header", undefined, "pane-header"); solutionHeading.appendChild(node("h2", "Solução do participante"));
-    const expandSolution = btn("⤢", () => { saved.solutionExpanded=!saved.solutionExpanded;updateExpanded(); }, "secondary expand-solution");
+    const expandSolution = btn("⤢", () => { revealSolution();saved.solutionExpanded=!saved.solutionExpanded;updateExpanded(); }, "secondary expand-solution");
     const updateExpanded=()=>{layout.dataset.solutionExpanded=String(Boolean(saved.solutionExpanded));const label=saved.solutionExpanded?"Restaurar análise":"Expandir solução";expandSolution.setAttribute("aria-label",label);expandSolution.title=label;expandSolution.replaceChildren(window.ConfiaTmeHome.icon(saved.solutionExpanded?"collapse":"expand"));expandSolution.setAttribute("aria-expanded",String(Boolean(saved.solutionExpanded)));};
     expandSolution.setAttribute("aria-controls","solution-pane analysis-pane");updateExpanded();solutionHeading.appendChild(expandSolution);
     const tabs = node("div", undefined, "solution-tabs"), views = node("div", undefined, "solution-views"); views.id = "solution-views"; views.setAttribute("role", "tabpanel"); views.tabIndex = 0;
@@ -755,11 +790,11 @@
       updatePages();
     };
     for (const [value, label] of [["original", "Original"], ["transcript", "Transcrição"], ["compare", "Comparar"]]) {
-      const button = btn(label, () => setTab(value), "secondary"); button.id = `tab-${value}`; button.dataset.tab = value; button.setAttribute("role", "tab"); button.setAttribute("aria-controls", "solution-views");
+      const button = btn(label, () => { revealSolution();setTab(value); }, "secondary"); button.id = `tab-${value}`; button.dataset.tab = value; button.setAttribute("role", "tab"); button.setAttribute("aria-controls", "solution-views");
       button.addEventListener("keydown", event => {
         const list = Array.from(tabs.children), i = list.indexOf(button);
         const next = { ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 }[event.key];
-        if (next !== undefined) { event.preventDefault(); setTab(list[next].dataset.tab); list[next].focus(); }
+        if (next !== undefined) { event.preventDefault(); revealSolution();setTab(list[next].dataset.tab); list[next].focus(); }
       }); tabs.appendChild(button);
     }
     views.append(original, transcript); setTab(saved.tab);
@@ -793,8 +828,17 @@
     metadata.append(compactCaption);
     setTab(saved.tab);
     const topline=node("div",undefined,"solution-topline");topline.append(solutionHeading,tabs);
-    solution.append(topline, transcriptionStatus, metadata, toolbar, views, provenance);
-    const analysis = node("section", undefined, "analysis-panel"), analysisHeading = node("header", undefined, "pane-header"); analysisHeading.appendChild(node("h2", "ANÁLISE CONFIA"));
+    if(saved.dashboard){
+      const solutionBody=node("div",undefined,"solution-body");
+      solutionBody.append(transcriptionStatus,metadata,toolbar,views,provenance);
+      solution.append(topline,solutionBody);
+      if(saved.editing)saved.solutionCollapsed=false;
+      revealSolution=Workspace.RetractablePanel({panel:solution,header:solutionHeading,body:solutionBody,saved,key:"solutionCollapsed",label:"solução do participante",defaultCollapsed:documentsCollapsed,onChange:collapsed=>{
+        if(collapsed && saved.solutionExpanded){saved.solutionExpanded=false;updateExpanded();}
+        if(!collapsed)updatePages();
+      }});
+    }else solution.append(topline, transcriptionStatus, metadata, toolbar, views, provenance);
+    const analysis = node("section", undefined, "analysis-panel"), analysisHeading = node("header", undefined, "pane-header"); analysisHeading.appendChild(node("h2", "Análise ConfIA"));
     const analysisBody = node("div"); analysisBody.id = "analysis-content"; analysisBody.hidden = Boolean(saved.analysisCollapsed);
     const collapse = btn(saved.analysisCollapsed ? "Expandir análise" : "Recolher análise", () => {
       saved.analysisCollapsed = !saved.analysisCollapsed; analysisBody.hidden = saved.analysisCollapsed;
@@ -827,7 +871,7 @@
       if (run.stale) analysisBody.appendChild(note("Análise de uma revisão anterior. Analise a revisão atual antes de vincular a decisão."));
       if (run.result) {
         const report=node("div");
-        window.ConfIAReport.render(run.result, report, { context: "evaluator", auditRun: run, workspace: true, tmeItemScope:scopedItemId, uiState: saved, independentReview:saved.independentReviews?.[run.audit_run_id]?.[0], reviewError:saved.reviewError, reviewBusy:state.busy, onIndependentReview:()=>reviewDynamic(c,run), reconciliation:saved.reconciliation, dynamicPolicy:saved.dynamicPolicy, reconciliationError:saved.reconciliationError, onReconcile:profile=>reconcileDynamic(c,run,profile) }); analysisBody.appendChild(report); }
+        window.ConfIAReport.render(run.result, report, { context: "evaluator", auditRun: run, workspace: true, dashboard:saved.dashboard, tmeItemScope:scopedItemId, uiState: saved, independentReview:saved.independentReviews?.[run.audit_run_id]?.[0], reviewError:saved.reviewError, reviewBusy:state.busy, onIndependentReview:()=>reviewDynamic(c,run), reconciliation:saved.reconciliation, dynamicPolicy:saved.dynamicPolicy, reconciliationError:saved.reconciliationError, onReconcile:profile=>reconcileDynamic(c,run,profile) }); analysisBody.appendChild(report); }
       else analysisBody.appendChild(note("Não foi possível concluir a análise. A decisão humana permanece disponível."));
     } else if (!saved.processing) analysisBody.appendChild(note((c.exam_submission_id || c.source_mode==="TEXT") ? "Aguardando análise. Nenhuma pontuação foi calculada para esta leitura." : "Reconheça a solução e analise para consultar critérios, evidências e verificações."));
     if(c.exam_submission_id && saved.examReview.reanalysis_required)analysisBody.prepend(note("Leitura alterada — reanálise necessária. A leitura foi corrigida. Reanalise esta questão para atualizar a sugestão. Análises anteriores permanecem no histórico."));
@@ -840,6 +884,15 @@
     const divider = node("div", undefined, "pane-splitter"); layout.append(solution, divider, right); window.ConfiaWorkspaceControls.attachSplitter(layout, divider);
     if(c.dynamic_context && saved.dynamicDecisionHistory?.length){const history=node("details");history.append(node("summary","Histórico de confirmações"));for(const row of saved.dynamicDecisionHistory){const d=row.decision;history.append(node("p",`${row.current?"Confirmação corrente":"Confirmação anterior invalidada"} · Primeira análise: ${d.grader_suggested_points} · Sugestão reconciliada: ${d.suggested_points} · Nota final: ${d.final_points}`));}analysisBody.append(history);}
     const decisionBox = c.exam_submission_id ? node("div") : decisionPanel(c, saved, run?.status === "COMPLETED" && (!run.stale || saved.decision) ? run : null, scopedItemId);
+    if(saved.dashboard && !c.exam_submission_id){
+      const decisionTitle=decisionBox.children[0];
+      const decisionHeading=node("div",undefined,"decision-heading");
+      decisionHeading.append(decisionTitle);
+      const decisionBody=node("div",undefined,"decision-body");
+      decisionBody.append(...Array.from(decisionBox.children).filter(child=>child!==decisionTitle));
+      decisionBox.replaceChildren(decisionHeading,decisionBody);
+      Workspace.RetractablePanel({panel:decisionBox,header:decisionHeading,body:decisionBody,saved,key:"decisionCollapsed",label:"decisão docente"});
+    }
     if(c.exam_submission_id)decisionBox.hidden=true;
     else { right.className += " analysis-with-decision"; right.append(decisionBox); }
     const actionbar = node("div", undefined, "workspace-actions");
@@ -897,6 +950,10 @@
     }
     const problem = state.problems?.find(p => (p.problem_id || p.id) === c.problem_id);
     const statement = Workspace.ProblemStatement(problem,saved,state.presentations);
+    if(saved.dashboard)statement.revealContent=Workspace.RetractablePanel({panel:statement,header:statement.children[0],body:statement.children[1],saved,key:"statementCollapsed",label:"enunciado",defaultCollapsed:documentsCollapsed,onChange:collapsed=>{if(!collapsed)statement.updateStatementLayout();}});
+    for (const [heading, name] of [[solutionHeading,"document"],[analysisHeading,"chart"]]) {
+      heading.querySelectorAll("h2")[0]?.prepend(window.ConfiaTmeHome.icon(name));
+    }
     show(heading, statement, layout, actionbar, ...(c.exam_submission_id?[decisionBox]:[]));
     let sticky;
     const updateClearance=()=>Workspace.reserveDecisionSpace(root,c.exam_submission_id?decisionBox:null,sticky);
@@ -1125,14 +1182,18 @@
       ?Number(scopedItem.points_awarded):null;
 
     const box = node("section", undefined, "decision-bar"); box.setAttribute("aria-label", "Decisão do avaliador"); box.id="evaluator-decision";
-    box.appendChild(node("h2","Decisão do avaliador"));
+    const decisionHeading=node("h2","Decisão docente"); decisionHeading.prepend(window.ConfiaTmeHome.icon("user")); box.appendChild(decisionHeading);
     // The analysis report already shows the ConfIA suggestion. Keep only
     // the evaluator's decision controls here to avoid duplicate scoring UI.
     if (saved.decision) {
       const success=note("Correção registrada");success.classList.add("decision-success");
-      box.append(success,node("strong", `${saved.decision.tme_item_id?`Item (${saved.decision.tme_item_id}) · `:""}Pontuação final do avaliador: ${saved.decision.final_points} / ${saved.decision.max_points}`), node("span", "Finalizada", "status"));
+      const recorded=node("div",undefined,"decision-recorded-score");
+      recorded.append(node("span","Pontuação final do avaliador:"),node("strong",`${saved.decision.final_points} / ${saved.decision.max_points}`));
+      if(saved.decision.tme_item_id)recorded.prepend(node("small",`Item (${saved.decision.tme_item_id})`));
+      const confirmation=window.ConfiaTmeHome.icon("check");confirmation.classList.add("decision-confirmation");recorded.append(confirmation);
+      box.append(success,recorded,node("span", "Finalizada", "status"));
       if(saved.decision.adjudication)box.append(humanDecisionDetails(saved.decision));
-      const detail = node("details"); detail.append(node("summary", "Observação registrada"), node("p", saved.decision.feedback || "Sem comentário.")); box.append(detail,actions(btn("Corrigir próxima",()=>nextCorrection(c).catch(showError)),btn("Voltar para fila",()=>navigate("cases"),"secondary")));return box;
+      const detail = node("details", undefined, "decision-recorded-observation"); detail.open=true; detail.append(node("summary", "Observação registrada"), node("p", saved.decision.feedback || "Sem comentário.")); box.append(detail,actions(btn("Corrigir próxima",()=>nextCorrection(c).catch(showError)),btn("Voltar para fila",()=>navigate("cases"),"secondary")));return box;
     }
     if(c.dynamic_context && reconciliation && reconciliation.reconciled_suggested_score==null && !saved.reconciliationError && run?.status==="COMPLETED" && !run.stale){
       const manual=node('details',undefined,'manual-adjudication');manual.append(node('summary','Abrir revisão docente por critério — nota não determinada'));

@@ -1,0 +1,147 @@
+/* Shared teacher preparation: existing controls, aligned with the teacher home. */
+body[data-view="new"]:has(.teacher-preparation) :is(main,.workspace-shell) { display: block; height: auto; overflow: visible; padding: 0; }
+body[data-view="new"] #app:has(.teacher-preparation) { padding: 0; max-width: none; margin: 0; }
+body[data-view="new"] #app .tme-page.teacher-preparation {
+  display: grid; grid-template-columns: minmax(0,2.15fr) minmax(280px,1fr); gap: 18px;
+  width: min(1320px,calc(100% - 112px)); max-width: none; margin: 0 auto; padding: 24px 0 48px;
+  color: #18284A; align-items: start;
+}
+body[data-view="new"] #app .teacher-preparation [hidden] { display: none !important; }
+body[data-view="new"] #app .teacher-preparation > .tme-page-heading {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 0 6px; margin: 0;
+  background: transparent; border: 0; box-shadow: none; border-radius: 0; min-height: 68px;
+}
+body[data-view="new"] #app .teacher-preparation > .tme-page-heading::before { display: none; }
+body[data-view="new"] #app .teacher-preparation > .tme-page-heading > .home-icon { width: 50px; height: 50px; padding: 12px; border-radius: 13px; background: #E8F3FF; color: #0870D9; flex: 0 0 50px; }
+body[data-view="new"] #app .teacher-preparation h1 { margin: 0 0 5px; font-size: 29px; line-height: 1.15; letter-spacing: -.8px; color: #0A1F69; }
+body[data-view="new"] #app .teacher-preparation > .tme-page-heading p { margin: 0; font-size: 16px; color: #465979; }
+body[data-view="new"] #app .teacher-preparation .preparation-sidebar { grid-column: 2; grid-row: 2 / span 3; display: grid; gap: 18px; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation :is(.preparation-info-card,.preparation-empty,.problem-statement,.preparation-intake > .dynamic-form) { border: 1px solid #D1DEEF; border-radius: 16px; padding: 20px 22px; background: white; box-shadow: 0 4px 12px rgb(12 47 116 / 4%); margin: 0; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation :is(.preparation-empty,.tme-problem-preview) { grid-column: 1; grid-row: 2; }
+body[data-view="new"] #app .teacher-preparation .preparation-empty { min-height: 210px; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake { grid-column: 1; grid-row: 3; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake:empty { display: none; }
+body[data-view="new"] #app .teacher-preparation h2 { margin: 0 0 14px; color: #0A1F69; font-size: 21px; font-weight: 750; line-height: 1.2; letter-spacing: -.4px; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card h2 { display: flex; align-items: center; gap: 12px; font-size: 20px; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card .home-icon { width: 40px; height: 40px; flex: 0 0 40px; padding: 9px; border-radius: 10px; color: #0870D9; background: #E8F3FF; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card:nth-child(2) .home-icon { color: #B98200; background: #FFF5D8; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card ol { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.6; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card li { padding: 3px 0 3px 4px; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card li::marker { color: #0870D9; font-weight: 650; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: #31486B; }
+body[data-view="new"] #app .teacher-preparation .preparation-info-card:last-child p { padding: 12px; background: #F0F6FE; border-radius: 10px; }
+body[data-view="new"] #app .teacher-preparation .preparation-question-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+body[data-view="new"] #app .teacher-preparation .preparation-question-tags span { padding: 6px 10px; border-radius: 10px; background: #E8F3FF; color: #064BA8; font-size: 12px; }
+body[data-view="new"] #app .teacher-preparation :is(select,input,textarea,button) { font: inherit; box-sizing: border-box; max-width: 100%; }
+body[data-view="new"] #app .teacher-preparation label { display: grid; gap: 7px; font-size: 13px; font-weight: 650; color: #18284A; }
+body[data-view="new"] #app .teacher-preparation select { width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid #B9CFE9; border-radius: 10px; background: white; color: #18284A; font-size: 14px; }
+body[data-view="new"] #app .teacher-preparation :is(input,textarea,select,button,a,summary):focus-visible { outline: 3px solid #0870D9; outline-offset: 3px; }
+body[data-view="new"] #app .teacher-preparation .problem-heading { padding: 0; margin-bottom: 14px; }
+body[data-view="new"] #app .teacher-preparation .problem-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+body[data-view="new"] #app .teacher-preparation .problem-heading .home-icon { width: 22px; height: 22px; color: #0870D9; }
+body[data-view="new"] #app .teacher-preparation .problem-heading button { padding: 5px 8px; min-height: 32px; border: 0; background: transparent; color: #0755B8; font-size: 12px; }
+body[data-view="new"] #app .teacher-preparation .problem-content { font-size: 14px; line-height: 1.6; }
+body[data-view="new"] #app .teacher-preparation .problem-rich-text:has(.problem-figure) { display: grid; grid-template-columns: minmax(0,2fr) minmax(160px,1fr); column-gap: 20px; row-gap: 9px; }
+body[data-view="new"] #app .teacher-preparation .problem-rich-text p { grid-column: 1; margin: 0; overflow-wrap: anywhere; }
+body[data-view="new"] #app .teacher-preparation .problem-figure { grid-column: 2; grid-row: 1 / span 10; align-self: center; margin: 0; }
+body[data-view="new"] #app .teacher-preparation .problem-figure img { width: 100%; height: auto; max-height: 240px; object-fit: contain; }
+body[data-view="new"] #app .teacher-preparation .problem-rich-text .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form > * { grid-column: 1 / -1; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form h2 { margin-bottom: 0; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form > button[aria-pressed] { grid-column: auto; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 40px; margin: 0; padding: 8px 12px; border: 1px solid #D1DEEF; border-radius: 10px; background: white; box-shadow: none; color: #0A1F69; font-size: 14px; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form > button[aria-pressed="true"] { background: #E8F3FF; border-color: #AFCDF2; color: #0755B8; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake button .home-icon { width: 21px; height: 21px; flex: 0 0 21px; }
+body[data-view="new"] #app .teacher-preparation .direct-uploads { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+body[data-view="new"] #app .teacher-preparation .direct-uploads > label { padding: 16px; border: 1px dashed #AAC6EB; border-radius: 12px; background: #FBFDFF; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation input[type="file"] { width: 100%; font-size: 12px; font-weight: 400; }
+body[data-view="new"] #app .teacher-preparation input[type="file"]::file-selector-button { padding: 8px 10px; border: 0; border-radius: 7px; background: #E8F3FF; color: #0755B8; margin: 6px 6px 6px 0; }
+body[data-view="new"] #app .teacher-preparation :is(.direct-preview,.tme-p2-diagram) { grid-column: 1 / -1; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation .direct-preview:empty { display: none; }
+body[data-view="new"] #app .teacher-preparation .direct-reading { display: grid; gap: 12px; padding: 14px; border: 1px solid #D1DEEF; border-radius: 12px; background: #FAFCFF; }
+body[data-view="new"] #app .teacher-preparation .direct-reading > p { margin: 0; font-size: 13px; line-height: 1.5; color: #465979; }
+body[data-view="new"] #app .teacher-preparation textarea { width: 100%; min-height: 170px; padding: 12px; border: 1px solid #BDCEE4; border-radius: 10px; font-size: 15px; line-height: 1.5; background: white; }
+body[data-view="new"] #app .teacher-preparation label:has(input[type="checkbox"]) { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: start; gap: 9px; font-weight: 450; line-height: 1.5; }
+body[data-view="new"] #app .teacher-preparation input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; flex: 0 0 18px; margin-top: 2px; accent-color: #0870D9; }
+body[data-view="new"] #app .teacher-preparation .tme-p2-diagram { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; border: 1px solid #D1DEEF; border-radius: 12px; padding: 16px; }
+body[data-view="new"] #app .teacher-preparation .tme-p2-diagram :is(p,label:last-child) { grid-column: 1 / -1; }
+body[data-view="new"] #app .teacher-preparation .tme-p2-diagram input[type="number"] { width: 100%; min-height: 40px; padding: 7px; border: 1px solid #BDCEE4; border-radius: 8px; }
+body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form > button[type="submit"] { width: auto; justify-self: start; min-height: 42px; padding: 10px 22px; border: 0; border-radius: 10px; background: #0868D4; color: white; box-shadow: none; font-size: 14px; font-weight: 650; }
+body[data-view="new"] #app .teacher-preparation button:disabled { opacity: .55; cursor: not-allowed; }
+body[data-view="new"] #app .teacher-preparation p[role="status"] { margin: 0; font-size: 12px; line-height: 1.5; }
+body[data-view="new"] #app .teacher-preparation p[role="status"]:empty { display: none; }
+body[data-view="new"] #app .teacher-preparation > details { grid-column: 1 / -1; margin: 0; padding: 14px 18px; border: 1px solid #D1DEEF; border-radius: 12px; background: white; font-size: 13px; }
+body[data-view="new"] #app .teacher-preparation > details button { margin: 10px 10px 0 0; }
+@media (max-width: 1099px) {
+  body[data-view="new"] #app .tme-page.teacher-preparation { width: calc(100% - 56px); grid-template-columns: minmax(0,1.8fr) minmax(230px,1fr); gap: 16px; }
+  body[data-view="new"] #app .teacher-preparation :is(.preparation-info-card,.problem-statement,.preparation-intake > .dynamic-form) { padding: 16px; }
+  body[data-view="new"] #app .teacher-preparation .problem-rich-text:has(.problem-figure) { grid-template-columns: 1fr; }
+  body[data-view="new"] #app .teacher-preparation .problem-figure { grid-column: 1; grid-row: auto; max-width: 220px; margin: 0 auto; }
+  body[data-view="new"] #app .teacher-preparation .direct-uploads { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  body[data-view="new"] #app .tme-page.teacher-preparation { width: calc(100% - 36px); display: flex; flex-direction: column; padding: 18px 0 90px; gap: 14px; }
+  body[data-view="new"] #app .teacher-preparation > * { width: 100%; }
+  body[data-view="new"] #app .teacher-preparation > .tme-page-heading { gap: 12px; }
+  body[data-view="new"] #app .teacher-preparation h1 { font-size: 24px; }
+  body[data-view="new"] #app .teacher-preparation > .tme-page-heading p { font-size: 13px; }
+  body[data-view="new"] #app .teacher-preparation .preparation-sidebar { display: contents; }
+  body[data-view="new"] #app .teacher-preparation .preparation-info-card { width: 100%; }
+  body[data-view="new"] #app .teacher-preparation .preparation-info-card:nth-child(2) { order: -1; }
+  body[data-view="new"] #app .teacher-preparation > .tme-page-heading { order: -2; }
+  body[data-view="new"] #app .teacher-preparation .preparation-intake > .dynamic-form > button[aria-pressed] { padding: 8px; font-size: 12px; gap: 6px; }
+  body[data-view="new"] #app .teacher-preparation h2 { font-size: 20px; }
+}
+
+@media (min-width: 1100px) {
+  body[data-view="new"] #app .teacher-preparation .problem-rich-text:has(figure:nth-of-type(2)) figure:first-of-type { grid-row: 1 / span 3; }
+  body[data-view="new"] #app .teacher-preparation .problem-rich-text:has(figure:nth-of-type(2)) figure:nth-of-type(2) { grid-row: 4 / span 3; }
+}
+
+body[data-view="new"] #app .teacher-preparation > .tme-page-heading { justify-content: flex-start; text-align: left; }
+body[data-view="new"] #app .teacher-preparation > .tme-page-heading > div { flex: 1; min-width: 0; }
+body[data-view="new"] #app .teacher-preparation input[type="file"] { padding: 0; border: 0; background: transparent; min-height: 0; }
+@media (min-width: 1100px) {
+  body[data-view="new"] #app .teacher-preparation .problem-figure img { max-height: 170px; }
+}
+@media (max-width: 767px) {
+  body[data-view="new"] #app .teacher-preparation .preparation-info-card:not(:nth-child(2)) { order: 1; }
+  body[data-view="new"] #app .teacher-preparation > details { order: 2; }
+}
+
+/* DYNAMIC uses the same preparation frame with its own statement and rubric. */
+body[data-view="new"] #app .dynamic-preparation > :is(#confia-preparation,.tme-panel) { grid-column: 1; min-width: 0; }
+body[data-view="new"] #app .dynamic-preparation #confia-preparation > .dynamic-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
+body[data-view="new"] #app .dynamic-preparation .preparation-sidebar { grid-row: 2 / span 8; }
+body[data-view="new"] #app .dynamic-preparation :is(.dynamic-statement-editor,.dynamic-rubric,.preparation-intake > .dynamic-form) { display: grid; gap: 14px; }
+body[data-view="new"] #app .dynamic-preparation :is(.dynamic-rubric,.tme-panel) { border: 1px solid #D1DEEF; border-radius: 16px; padding: 20px 22px; background: white; box-shadow: 0 4px 12px rgb(12 47 116 / 4%); margin: 0; min-width: 0; }
+body[data-view="new"] #app .dynamic-preparation #confia-preparation :is(.dynamic-statement-preview,.dynamic-rubric) { margin-bottom: 0; }
+body[data-view="new"] #app .dynamic-preparation .dynamic-rubric h2 { display: flex; align-items: center; gap: 12px; }
+body[data-view="new"] #app .dynamic-preparation .dynamic-rubric h2 .home-icon { width: 40px; height: 40px; padding: 9px; border-radius: 10px; color: #0870D9; background: #E8F3FF; }
+body[data-view="new"] #app .dynamic-preparation #confia-preparation .dynamic-criterion { padding: 16px; margin: 0 0 12px; border-radius: 12px; background: #FAFCFF; }
+body[data-view="new"] #app .dynamic-preparation .dynamic-criterion > button { justify-self: start; }
+body[data-view="new"] #app .dynamic-preparation #confia-preparation input:not([type="checkbox"]):not([type="file"]) { width: 100%; padding: 10px 12px; border: 1px solid #BDCEE4; border-radius: 10px; background: white; font-size: 14px; }
+body[data-view="new"] #app .dynamic-preparation #confia-preparation button { margin: 0; }
+body[data-view="new"] #app .dynamic-preparation button { justify-self: start; min-height: 38px; padding: 8px 14px; border: 1px solid #D1DEEF; border-radius: 10px; font-size: 14px; }
+body[data-view="new"] #app .dynamic-preparation button.secondary { background: white; color: #0755B8; box-shadow: none; }
+body[data-view="new"] #app .dynamic-preparation button.secondary:hover { background: #E8F3FF; }
+body[data-view="new"] #app .dynamic-preparation .dynamic-statement-text { white-space: pre-wrap; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+body[data-view="new"] #app .dynamic-preparation .dynamic-statement-text .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+body[data-view="new"] #app .dynamic-preparation .dynamic-rubric p { margin: 0; font-size: 13px; line-height: 1.55; }
+body[data-view="new"] #app .dynamic-preparation > .tme-page-heading { flex-wrap: wrap; }
+body[data-view="new"] #app .dynamic-preparation > .tme-page-heading > div { flex-basis: 50%; }
+body[data-view="new"] #app .dynamic-preparation > .tme-page-heading button { flex: 0 0 auto; }
+@media (max-width: 767px) {
+  body[data-view="new"] #app .dynamic-preparation .preparation-info-card { order: initial; }
+  body[data-view="new"] #app .dynamic-preparation .preparation-sidebar > .preparation-info-card { order: 1; }
+  body[data-view="new"] #app .dynamic-preparation #confia-preparation { width: 100%; }
+  body[data-view="new"] #app .dynamic-preparation :is(.dynamic-rubric,.tme-panel) { padding: 16px; }
+}
+
+body[data-view="new"] #app .dynamic-preparation #confia-preparation > .dynamic-form > * { grid-column: 1 / -1; grid-row: auto; min-width: 0; }
+
+body[data-view="new"] #app .dynamic-preparation .dynamic-criterion textarea { min-height: 96px; }
+
+@media (max-width: 767px) {
+  body[data-view="new"] #app .dynamic-preparation #confia-preparation > .dynamic-form > * { order: 0; }
+}

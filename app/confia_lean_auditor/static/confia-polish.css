@@ -1,18 +1,8 @@
 
 /* ConfIA · acabamento visual 01 · identidade original preservada */
 
-.platform-entry .home-banner {
-  background: linear-gradient(118deg,
-    var(--confia-blue-light) 0%,
-    #f6faff 58%, var(--confia-surface) 100%);
-  border-radius: var(--confia-radius);
-  border: 1px solid var(--confia-border);
-  padding: clamp(18px, 2.5vw, 30px);
-}
-
-.platform-entry .home-action,
-.platform-dashboard .home-action,
-.tme-home .home-action,
+.platform-dashboard:where(:not(.platform-entry)) .home-action,
+.tme-home:where(:not(.platform-entry)) .home-action,
 .tme-home .home-primary,
 .tme-home .home-case,
 .tme-home .home-exam {
@@ -28,9 +18,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .platform-entry .home-action:hover:not(:disabled),
-  .platform-dashboard .home-action:hover:not(:disabled),
-  .tme-home .home-action:hover:not(:disabled),
+  .platform-dashboard:where(:not(.platform-entry)) .home-action:hover:not(:disabled),
+  .tme-home:where(:not(.platform-entry)) .home-action:hover:not(:disabled),
   .tme-home .home-case:hover,
   .tme-home .home-exam:hover {
     transform: translateY(-4px);

@@ -9,8 +9,9 @@ function page({login=false,profile=null}={}) {
   return n;
  };
  const ids=['platform-home','platform-header','platform-navigation','platform-home-styles','platform-avatar','platform-logout','auth-logout','platform-session','platform-brand-context','student-home-name','student-institutional-context','student-home','management-home'];
- if(login)ids.push('login-form','login');
+ if(login)ids.push('login-form','login','institutional-login');
  const nodes=Object.fromEntries(ids.map(id=>[id,make('div')]));nodes['platform-header'].append(make('details'));
+ if(login)nodes['institutional-login'].append(nodes['login-form'],nodes.login);
  nodes['student-home-name'].textContent='Aluno';nodes['student-institutional-context'].textContent='Escola da sessão';
  const routes=[],body=make('body'),window={ConfIAShell:{navigate:(...args)=>routes.push(args)}};
  body.classList.contains = cls => String(body.className || '').split(/\s+/).includes(cls);
@@ -62,4 +63,61 @@ test('approved Teacher disables the new presentation and logout delegates to exi
  ui.show('student','home');await ui.nodes['platform-logout'].click();assert.equal(count,1);
  ui.show('teacher','home');assert.equal(ui.nodes['platform-header'].hidden,true);
  assert.equal(ui.nodes['platform-home-styles'].media,'not all');assert.equal(ui.body.dataset.platformProfile,'');
+});
+
+
+test('shared cards keep a single flexible copy wrapper and exactly two outline icons',()=>{
+ for(const options of [{login:true},{},{profile:'student'}]) {
+  const ui=page(options);if(!options.login)ui.show('platform','home');
+  for(const card of ui.actions('platform-home')) {
+   assert.deepEqual(card.children.map(n=>n.className),['home-action-icon','home-action-divider','home-action-copy','home-icon']);
+   const copy=card.children[2];
+   assert.equal(copy.children.length,2);assert.equal(copy.children[0].tag,'strong');
+   assert.equal(copy.children[1].className,'home-action-caption');
+   const icons=descendants(card).filter(n=>n.className==='home-icon');
+   assert.equal(icons.length,2);
+   for(const icon of icons){assert.equal(icon.getAttribute('aria-hidden'),'true');assert.match(icon.innerHTML,/<svg/);}
+  }
+ }
+});
+
+test('entry preserves the original login controls outside the introductory sections',()=>{
+ const ui=page({login:true}),entry=ui.nodes['platform-home'].children[0];
+ assert.equal(entry.children[3].className,'platform-panel-grid');
+ assert(!descendants(entry).includes(ui.nodes['login-form']));
+ assert.equal(ui.nodes['institutional-login'].children[0],ui.nodes['login-form']);
+ assert.equal(ui.nodes['institutional-login'].children[1],ui.nodes.login);
+ const html=source('login.html');
+ for(const id of ['login-form','login','password','login-error','login-title','institutional-login'])
+  assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ assert.match(html,/autocomplete="username" required maxlength="80"/);
+ assert.match(html,/type="password" autocomplete="current-password" required/);
+ assert.match(html,/id="login-error" role="alert" aria-live="polite"/);
+ assert.match(html,/<button type="submit">Entrar<\/button>/);
+});
+
+test('entry reuses decorative ribbons without importing the teacher reference layout',()=>{
+ const css=source('platform-presentation.css');
+ assert.equal((css.match(/home-ribbons\.svg/g)||[]).length,1);
+ assert.match(css,/\.home-banner::after[\s\S]*?pointer-events: none/);
+ assert.match(source('tme/home-ribbons.svg'),/aria-hidden="true"/);
+ for(const html of [source('login.html'),source('index.html')]) {
+  assert.doesNotMatch(html,/home-reference\.css/);
+  assert.match(html,/platform-presentation\.css\?v=entry-direction-20261203/);
+  assert.match(html,/platform-presentation\.js\?v=entry-direction-20261203/);
+ }
+ const ui=page({login:true});
+ assert.equal(descendants(ui.nodes['platform-home']).filter(n=>n.className==='home-illustration').length,1);
+ assert.doesNotMatch(source('tme/home.js'),/class="hero-(green|yellow|red)"/);
+});
+
+
+test('teacher login opens the correction dashboard directly while existing shell routes remain available',()=>{
+ assert.match(source('login.js'),/TEACHER: "\/tme\?view=home"/);
+ assert.match(source('shell.js'),/location.hash === "#platform\/home"/);
+ assert.match(source('index.html'),/teacher-presentation\.js/);
+ assert.doesNotMatch(source('index.html'),/home-reference\.css/);
+ assert.match(source('tme/index.html'),/home-reference\.css\?v=teacher-hero-alignment-20261203/);
+ assert.match(source('tme/index.html'),/tme\.js/);
+ assert.doesNotMatch(source('platform-presentation.js'),/page.append\(loginPanel\)/);
 });

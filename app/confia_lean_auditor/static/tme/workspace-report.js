@@ -77,6 +77,10 @@
       const shown=displayed||new Set();
       const row=n("details",null,"audit-criterion");row.open=!top;row.dataset.criterionId=decision.item_id;
       row.dataset.mathematicalStatus=decision.status;
+      // Colors describe the existing award; they do not determine any score.
+      row.dataset.scoreTone=decision.status!=="decided" || decision.points_awarded==null ? "pending"
+        :Number(decision.points_awarded)===0 ? "zero"
+        :Number(decision.points_awarded)>=Number(decision.max_points) ? "full" : "partial";
       const strategy=rules[decision.item_id]?.scoring_strategy||decision.scoring_strategy;
       const pointCaption=`${fmt(decision.max_points)} ${Number(decision.max_points)===1?"ponto":"pontos"}`;
       const label=top?`Item (${decision.item_id})`:
@@ -144,7 +148,8 @@
       container.append(row);
     };
     const criteria=n("details",null,"dense-criteria tme-criteria");
-    criteria.open=false;
+    if(options.dashboard)criteria.setAttribute("tabindex","0");
+    criteria.open=Boolean(options.dashboard);
     criteria.append(n("summary",`Critérios da pauta · ${a.items.length} ${a.items.length===1?"item":"itens"}`));
     // The rubric must always show ALL its items as direct siblings, in
     // official pauta order. Single-item scope limits the grade and human
@@ -178,6 +183,7 @@
     };
     const summary=n("section",null,"review-outcome");
     summary.setAttribute("aria-label","Resultado sugerido");
+    summary.dataset.scoreKnown=String(gradeKnown);
     const verdict=reconciliation
       ?gradeKnown
         ?"Pontuação determinada · conferência docente necessária"
@@ -197,6 +203,7 @@
 
     // Official rubric once, with direct sibling items (same as SPECIALIZED).
     const criteria=n("details",null,"dense-criteria tme-criteria dynamic-criteria");
+    if(options.dashboard)criteria.setAttribute("tabindex","0");
     criteria.open=Boolean(saved.dynamicCriteriaOpen);
     criteria.addEventListener("toggle",()=>{saved.dynamicCriteriaOpen=criteria.open;});
     criteria.append(n("summary","Critérios da rubrica · "+items.length+
@@ -212,6 +219,8 @@
         ||(!rec&&!p.isDecided(item)));
       const row=n("details",null,"audit-criterion");
       row.dataset.criterionId=item.id;
+      row.dataset.scoreTone=unresolved || !numeric ? "pending"
+        :Number(proposed)===0 ? "zero" :Number(proposed)>=Number(item.max_points) ? "full" : "partial";
       row.dataset.mathematicalStatus=rec?.status==="TECHNICAL_ERROR"?"technical_error":
         unresolved?"indeterminate":item.mathematical_status||"semantic";
       row.dataset.verificationStatus=item.verification_status||"not_available";

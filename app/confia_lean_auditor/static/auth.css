@@ -1,9 +1,9 @@
 /* Institutional entry shares the approved TME components and tokens. */
 * { box-sizing: border-box; }
 body { min-height: 100vh; margin: 0; background: var(--confia-bg); color: var(--confia-text); font: 16px/1.5 var(--font-family,system-ui,sans-serif); }
-.login-card { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; max-width: calc(var(--confia-content-max) - 48px); margin: 0 auto 32px; scroll-margin-top: 24px; }
+.login-card { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 40px; width: calc(100% - 48px); max-width: calc(var(--confia-content-max) - 48px); margin: 0 auto 32px; scroll-margin-top: 24px; }
 .login-card p { max-width: 480px; }
-.login-shortcut { color: var(--confia-blue); text-decoration: none; padding: 10px 16px; border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm); font-size: var(--confia-font-body); }
+.login-shortcut { display: inline-flex; align-items: center; min-height: 44px; color: var(--confia-blue); text-decoration: none; padding: 10px 16px; border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm); font-size: var(--confia-font-body); }
 #login-form { display: grid; gap: 8px; }
 #login-form label { font-weight: 600; }
 #login-form input { width: 100%; min-height: 44px; margin-bottom: 10px; border: 1px solid var(--confia-border); border-radius: var(--confia-radius-sm); padding: 10px 12px; font: inherit; background: var(--confia-surface); }
@@ -14,4 +14,4 @@ body { min-height: 100vh; margin: 0; background: var(--confia-bg); color: var(--
 footer { padding: 24px; text-align: center; color: var(--confia-muted); font-size: var(--confia-font-body); }
 .skip-link { position: absolute; left: -1000px; }
 .skip-link:focus { left: 16px; top: 8px; z-index: 100; background: white; padding: 12px; }
-@media (max-width:767px) { .login-card { grid-template-columns: 1fr; margin: 0 20px 24px; gap: 20px; } .login-shortcut { padding: 8px; font-size: var(--confia-font-sm); } }
+@media (max-width:767px) { .login-card { grid-template-columns: 1fr; width: auto; margin: 0 20px 24px; gap: 20px; } .login-shortcut { padding: 8px; font-size: var(--confia-font-sm); } }
