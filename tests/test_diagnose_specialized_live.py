@@ -55,9 +55,10 @@ def test_summarizes_exact_case_and_makes_failure_visible_without_leaking_content
     assert data["pareceres_semanticos"] == {"review": 1}
     assert data["erros_semanticos"] == {"DemoBudgetError": 1}
     assert data["provider"]["interrompido"] is True
+    assert data["resultados_semanticos_por_item"]["a"]["pareceres_registrados"] == 1
     assert data["provider"]["contagens"]["requisicoes_reservadas"] == 1
-    assert data["obrigacoes"][0]["semantic_b_chamado"] is False
-    assert data["obrigacoes"][1]["semantic_b_chamado"] is True
+    assert data["obrigacoes"][0]["tentativa_semantica_registrada"] is False
+    assert data["obrigacoes"][1]["tentativa_semantica_registrada"] is True
     assert "NOME DO ALUNO" not in json.dumps(data,ensure_ascii=False)
 
 
