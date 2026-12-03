@@ -20,7 +20,8 @@
     for(const button of [photoButton,textButton]){button.type='button';button.className='tme-button secondary';}
     const uploads=n('div');uploads.append(field('Tirar foto',camera),field('Fazer upload · PDF, JPG, PNG ou WebP',file),preview);
     const submit=n('button','Corrigir solução');submit.type='submit';submit.className='tme-button';
-    digital.append(n('p','Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.'),field('Solução já digital',solution),field('Confirmo que este texto corresponde à solução a corrigir',check));
+    const readingHelp=n('p','Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.');
+    digital.append(readingHelp,field('Solução já digital',solution),field('Confirmo que este texto corresponde à solução a corrigir',check));
     const actualProblemId=typeof problemId==='function'?problemId():problemId;
     const isTmeScope=!dynamic&&/^TME2026P[1-5]$/.test(actualProblemId);
     // The API catalog is checked against the actual pauta by list_tme_problem_catalog.
@@ -52,7 +53,13 @@
     const pid=()=>typeof problemId==='function'?problemId():problemId;
     function release(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;}
     function update(){
-      digital.hidden=mode==='image'&&!recognized;uploads.hidden=mode==='digital';
+      // With a photo/PDF, the teacher may explicitly transcribe and confirm
+      // the reading while preserving the original. This is NOT automatic OCR.
+      digital.hidden=mode==='image'&&!recognized&&!original;
+      uploads.hidden=mode==='digital';
+      readingHelp.textContent=mode==='image'
+        ?'Original anexado: transcreva fielmente a solução depois de conferi-la com a imagem/PDF. A correção usará o texto confirmado e preservará o original; não há reconhecimento automático neste percurso.'
+        :'Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.';
       photoButton.setAttribute('aria-pressed',String(mode==='image'));textButton.setAttribute('aria-pressed',String(mode==='digital'));
       const explicitHeaders=solution.value.split(/\r?\n/).map(line=>
         /^\s*(?:\[([a-d])\]|\(([a-d])\)|([a-d])\)|Item\s+\(([a-d])\))(?=\s|$)/i.exec(line))
@@ -62,7 +69,7 @@
       const invalidItemHeader=itemSelect?.value==='complete' &&
         explicitHeaders.some(id=>!itemIds.includes(id));
       submit.disabled=busy||!ready()||!check.checked||
-        (!recognized&&mode!=='digital')||!solution.value.trim()||
+        (!recognized&&mode==='image'&&!original)||!solution.value.trim()||
         Boolean(itemSelect&&!itemSelect.value)||!itemsAvailable||
         missingItemHeader||invalidItemHeader;
       if(!itemsAvailable)
@@ -74,7 +81,9 @@
     }
     function choose(value){
       if(busy)return;mode=value;recognized=null;attempt=null;attemptText=null;auditKey=null;check.checked=false;solution.readOnly=false;result.replaceChildren();
-      status.textContent=value==='image'?'Leitura automática de fotos e arquivos ainda indisponível neste percurso. O arquivo não será interpretado nem corrigido.':'Somente o texto digital será corrigido; nenhum arquivo será interpretado.';update();
+      status.textContent=value==='image'
+        ?'Selecione uma foto ou PDF e transcreva a solução; sem reconhecimento manuscrito automático.'
+        :'Somente o texto digital será corrigido; nenhum arquivo será interpretado.';update();
     }
     photoButton.addEventListener('click',()=>choose('image'));textButton.addEventListener('click',()=>choose('digital'));
     check.addEventListener('change',update);solution.addEventListener('input',()=>{check.checked=false;attempt=null;attemptText=null;auditKey=null;result.replaceChildren();update();});
@@ -83,9 +92,26 @@
       if(!original)return;
       if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(original.type)||original.size>20*1024*1024){input.value='';original=null;status.textContent='Use PDF, JPG, PNG ou WebP de até 20 MiB.';return;}
       previewUrl=URL.createObjectURL(original);const view=n(original.type==='application/pdf'?'iframe':'img');view.src=previewUrl;view.title='Solução original';view.alt='Solução original';view.style.width='100%';view.style.maxHeight='32rem';if(original.type==='application/pdf')view.style.height='32rem';
-      preview.append(n('p',original.name),view);status.textContent='Original selecionado apenas para visualização local. Aguardando integração de leitura automática; nenhum texto ou nota foi gerado.';
+      preview.append(n('p',original.name),view);
+      update();
+      status.textContent='Original preservável selecionado; confira a imagem e digite a transcrição para corrigir. Nenhuma leitura automática foi realizada.';
     }
     file.addEventListener('change',()=>selectFile(file));camera.addEventListener('change',()=>selectFile(camera));
+    async function originalPayload(file){
+      if(!file)return null;
+      const base64=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>{
+          const text=String(reader.result||'');
+          const encoded=text.includes(',')?text.slice(text.indexOf(',')+1):'';
+          if(!encoded)return reject(new Error('Original sem conteúdo legível pelo navegador.'));
+          resolve(encoded);
+        };
+        reader.onerror=()=>reject(new Error('Não foi possível preparar o original para preservação.'));
+        reader.readAsDataURL(file);
+      });
+      return {media_type:file.type,content_base64:base64};
+    }
     async function history(c){const base=`/tme/cases/${c.case_id}`;const rows=await request(base+'/transcriptions');if(!rows.length)throw Error('Leitura automática ainda não disponível.');return request(base+'/transcriptions/'+rows[0].transcription.transcription_id);}
     function savedLink(c){const link=n('a','Consultar histórico e decisão docente');link.href=`/tme?case_id=${encodeURIComponent(c.case_id)}`;link.className='tme-button secondary';return link;}
     async function showRun(c,run){
@@ -106,7 +132,9 @@
       try{
         if(!recognized && (!attempt||attemptText!==solution.value)){
           status.textContent='Preservando solução digital…';
+          const originalDocument=mode==='image'&&!recognized?await originalPayload(original):null;
           attempt=await request('/tme/direct-solutions',{problem_id:pid(),external_candidate_ref:'SOL-'+root.crypto.randomUUID(),solution:solution.value,
+        ...(originalDocument?{original:originalDocument}:{}),
         ...(itemSelect?.value&&itemSelect.value!=='complete'
           ?{tme_item_id:itemSelect.value}:{}),
         allow_preparation_review:true,policy_profile:'SCHOOL_EXAM'});attemptText=solution.value;
