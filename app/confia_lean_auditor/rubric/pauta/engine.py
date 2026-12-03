@@ -135,6 +135,21 @@ class _Evaluation:
         prior = self.observe(contract.prior_obligation_id)
         identifiers = contract.obligation_ids()[1:]
         adoption = self.observed.get(contract.adoption_obligation_id)
+        # A grounded, unconditional *refutation of adoption* is enough to
+        # refute this alternative method: no adopted intermediate result
+        # exists to which dependency/coherence could be bound. This is
+        # different from missing, unverified, or technical evidence, which
+        # must remain pending. Positive carry-forward still requires all
+        # three facts bound to the same erroneous prior result below.
+        if adoption is not None and adoption.conditional_on is None:
+            denied = self.observe(contract.adoption_obligation_id)
+            if denied.effective_status == "refuted":
+                prior_condition = {
+                    "supported": "refuted", "refuted": "supported"
+                }.get(prior.effective_status, prior.effective_status)
+                return self.atomic(
+                    rule, (prior, denied), (prior_condition, "refuted"), carry=False
+                )
         context = adoption.conditional_on if adoption else None
         # Bind the adoption, dependency and conditional development to the exact
         # upstream result record whose correctness was previously refuted.
