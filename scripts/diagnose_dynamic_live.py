@@ -17,6 +17,8 @@ INITIAL_CAP_USD = Decimal("10.00")
 INITIAL_MAX_CALLS = 40
 EXTENDED_CAP_USD = Decimal("25.00")
 EXTENDED_MAX_CALLS = 100
+DYNAMIC_CAP_USD = Decimal("35.00")
+DYNAMIC_MAX_CALLS = 140
 
 
 def budget_report(data):
@@ -43,9 +45,17 @@ def budget_report(data):
             counts[kind] += 1
             if kind == "budget_extension":
                 if (event.get("cap_usd") != str(EXTENDED_CAP_USD)
-                        or event.get("max_calls") != EXTENDED_MAX_CALLS):
+                        or event.get("max_calls") != EXTENDED_MAX_CALLS
+                        or cap != INITIAL_CAP_USD):
                     raise ValueError("budget_extension_invalid")
                 cap, call_cap = EXTENDED_CAP_USD, EXTENDED_MAX_CALLS
+            elif kind == "dynamic_budget_extension":
+                if (event.get("cap_usd") != str(DYNAMIC_CAP_USD)
+                        or event.get("max_calls") != DYNAMIC_MAX_CALLS
+                        or event.get("previous_cap_usd") != str(EXTENDED_CAP_USD)
+                        or cap != EXTENDED_CAP_USD):
+                    raise ValueError("dynamic_budget_extension_invalid")
+                cap, call_cap = DYNAMIC_CAP_USD, DYNAMIC_MAX_CALLS
             if kind == "reserved":
                 calls += 1
                 reserved += Decimal(str(event["reserved_usd"]))
@@ -95,6 +105,7 @@ def budget_report(data):
             respostas_recebidas=counts["response"],
             respostas_erro=counts["response_errors"],
             extensao_registrada=counts["budget_extension"]>0,
+            extensao_dynamic_registrada=counts["dynamic_budget_extension"]>0,
             interrompido=halted or stop_file,
             tipo_ultimo_erro=last_error,
             observacao="Reservas operacionais conservadoras; não são faturamento real.",
