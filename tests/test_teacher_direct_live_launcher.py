@@ -146,3 +146,79 @@ def test_stopped_provider_requires_diagnosis_before_budget_extension(tmp_path):
         L["LiveBudget"](tmp_path, authorize_extension=True)
     assert not any(json.loads(line).get("kind") == "budget_extension"
                    for line in gate.ledger.read_text().splitlines())
+
+
+def test_dynamic_extension_adds_new_cumulative_cap_without_reset(tmp_path):
+    """A third phase requires a separate explicit operator approval."""
+    previous = L["LiveBudget"](tmp_path, authorize_extension=True)
+    request = FakeRequest("rubric_decision", reasoning={"effort": "medium"})
+    previous.send(lambda _c, _r, **_kw: FakeResponse(L["MODEL_SEMANTIC"]),
+                  object(), request)
+    before_calls, before_reserved = previous.calls, previous.reserved
+    before = previous.ledger.read_text()
+
+    dynamic = L["LiveBudget"](tmp_path, authorize_dynamic_run=True)
+    assert dynamic.calls == before_calls
+    assert dynamic.reserved == before_reserved
+    assert dynamic.cap_usd == L["DYNAMIC_CAP_USD"] == 35
+    assert dynamic.max_calls == L["DYNAMIC_MAX_CALLS"] == 140
+    assert dynamic.ledger.read_text().startswith(before)
+    events = [json.loads(line) for line in dynamic.ledger.read_text().splitlines()]
+    assert len([entry for entry in events
+                if entry["kind"] == "dynamic_budget_extension"]) == 1
+    assert len([entry for entry in events
+                if entry["kind"] == "budget_extension"]) == 1
+    assert events[-1]["previous_cap_usd"] == str(L["EXTENDED_CAP_USD"])
+
+    # Both old and new approvals are idempotent; neither may downgrade.
+    for kwargs in ({}, dict(authorize_extension=True), dict(authorize_dynamic_run=True)):
+        restarted = L["LiveBudget"](tmp_path, **kwargs)
+        assert restarted.cap_usd == 35
+        assert restarted.max_calls == 140
+        assert restarted.calls == before_calls
+        assert restarted.reserved == before_reserved
+    assert len([json.loads(line) for line in dynamic.ledger.read_text().splitlines()
+                if json.loads(line)["kind"] == "dynamic_budget_extension"]) == 1
+
+
+def test_dynamic_extension_refused_without_prior_phase_and_without_new_ledger(tmp_path):
+    folder = tmp_path / "missing"
+    with pytest.raises(L["DemoBudgetError"], match="exige a extensão anterior"):
+        L["LiveBudget"](folder, authorize_dynamic_run=True)
+    path = folder / "provider-ledger.jsonl"
+    assert path.exists()
+    assert not any(json.loads(line)["kind"] == "dynamic_budget_extension"
+                   for line in path.read_text().splitlines())
+    first = L["LiveBudget"](folder)
+    assert first.cap_usd == 10
+    assert first.calls == 0
+
+
+def test_dynamic_extension_never_revives_halted_or_stopped_ledger(tmp_path):
+    first = L["LiveBudget"](tmp_path, authorize_extension=True)
+    first.record(kind="halted", error_type="ProviderFailure")
+    with pytest.raises(L["DemoBudgetError"], match="interrompido"):
+        L["LiveBudget"](tmp_path, authorize_dynamic_run=True)
+    events = [json.loads(line) for line in first.ledger.read_text().splitlines()]
+    assert not any(e["kind"] == "dynamic_budget_extension" for e in events)
+
+
+def test_dynamic_extension_rejects_out_of_order_or_tampered_ledger(tmp_path):
+    folder = tmp_path / "invalid"
+    folder.mkdir()
+    ledger = folder / "provider-ledger.jsonl"
+    ledger.write_text(
+        json.dumps(dict(kind="plan", cap_usd="10.00", max_calls=40))+"\n"+
+        json.dumps(dict(kind="dynamic_budget_extension", cap_usd="35.00",
+                        max_calls=140, previous_cap_usd="25.00"))+"\n")
+    with pytest.raises(L["DemoBudgetError"]):
+        L["LiveBudget"](folder)
+    # A malformed ledger can never be "repaired" by an authorization flag.
+    with pytest.raises(L["DemoBudgetError"]):
+        L["LiveBudget"](folder, authorize_dynamic_run=True)
+
+
+def test_dynamic_budget_rejects_concurrent_stage_authorizations(tmp_path):
+    with pytest.raises(L["DemoBudgetError"], match="uma única fase"):
+        L["LiveBudget"](tmp_path, authorize_extension=True,
+                        authorize_dynamic_run=True)
