@@ -631,3 +631,40 @@ form[aria-label="Adjudicação humana por critério"] button {
 #app[data-view="workspace"] .tme-criteria .tme-correction-stages > .audit-criterion {
   min-width: 0;
 }
+
+
+/* TME P2(a): confirmed diagram transcription, not image recognition. */
+.tme-p2-diagram {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid var(--confia-border);
+  border-radius: var(--confia-radius);
+  min-width: 0;
+}
+.tme-p2-diagram[hidden] { display: none; }
+.tme-p2-diagram > legend {
+  padding-inline: 5px;
+  font-weight: 650;
+  font-size: var(--confia-font-sm);
+}
+.tme-p2-diagram > p,
+.tme-p2-diagram > label:last-child {
+  grid-column: 1 / -1;
+}
+.tme-p2-diagram > label:not(:last-child) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tme-p2-diagram input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+@media (max-width: 500px) {
+  .tme-p2-diagram { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
