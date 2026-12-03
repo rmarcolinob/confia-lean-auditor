@@ -81,7 +81,8 @@ test('aggregate error has safe text, retry and usable quick actions',async()=>{
   await ui.click('Tentar novamente'); await flush();
   assert.equal(ui.calls.filter(c=>c.url.startsWith('/tme/home-summary')).length,2);
   assert.ok(button(ui,'Correções e revisões')); assert.equal(ui.calls.filter(c=>/audits|transcriptions|submission/.test(c.url)).length,0);
-  await button(ui,'Nova correção').click(); assert.equal(ui.root.dataset.view,'new');
+  await button(ui,'Corrigir com DYNAMIC').click(); assert.equal(ui.root.dataset.view,'new');
+  assert.match(ui.window.history.url,/mode=dynamic/);
 });
 
 test('quick actions and bottom navigation preserve existing flows',async()=>{
