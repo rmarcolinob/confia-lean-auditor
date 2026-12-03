@@ -8,7 +8,7 @@
     const response=await fetch(url,body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:data.detail?.message||'Não foi possível concluir. Seus dados foram mantidos.');return data;
   }
-  function create({host,problemId,onOpen=()=>{},setBusy=()=>{},dynamic=false,ready=()=>true}){
+  function create({host,problemId,tmeItemIds=[],onOpen=()=>{},setBusy=()=>{},dynamic=false,ready=()=>true}){
     let busy=false,disposed=false,original=null,previewUrl=null,mode='image',attempt=null,attemptText=null,recognized=null,auditKey=null,generation=0;
     const form=n('form');form.className='dynamic-form tme-panel';
     const status=n('p'),result=n('section'),preview=n('div'),digital=n('div'),solution=n('textarea'),check=n('input');
@@ -21,17 +21,21 @@
     const uploads=n('div');uploads.append(field('Tirar foto',camera),field('Fazer upload · PDF, JPG, PNG ou WebP',file),preview);
     const submit=n('button','Corrigir solução');submit.type='submit';submit.className='tme-button';
     digital.append(n('p','Para soluções que já existem em texto digital, cole o conteúdo abaixo. Não é necessário transcrever manuscritos: imagens aguardam a integração de leitura automática.'),field('Solução já digital',solution),field('Confirmo que este texto corresponde à solução a corrigir',check));
-    const isTmeScope=!dynamic&&/^TME2026P1$/.test(typeof problemId==='function'?problemId():problemId);
+    const actualProblemId=typeof problemId==='function'?problemId():problemId;
+    const isTmeScope=!dynamic&&/^TME2026P[1-5]$/.test(actualProblemId);
+    // The API catalog is checked against the actual pauta by list_tme_problem_catalog.
+    // Never infer a list of items from a problem number in the UI.
+    const itemIds=Array.isArray(tmeItemIds)
+      ?tmeItemIds.filter((id,index)=>/^[a-d]$/.test(id)&&tmeItemIds.indexOf(id)===index)
+      :[];
+    const itemsAvailable=!isTmeScope||itemIds.length>0&&itemIds.length===tmeItemIds.length;
     const itemSelect=isTmeScope?n('select'):null;
     if(itemSelect){
       itemSelect.setAttribute('aria-label','Item da resolução TME');
       for(const [value,label] of [
         ['','Selecione o item da resposta'],
-        ['a','Item (a)'],
-        ['b','Item (b)'],
-        ['c','Item (c)'],
-        ['d','Item (d)'],
-        ['complete','Resolução completa — identificar [a], [b], [c], [d]']
+        ...itemIds.map(id=>[id,`Item (${id})`]),
+        ['complete',`Resolução completa — identificar ${itemIds.map(id=>`[${id}]`).join(', ')}`]
       ]){
         const option=n('option',label);
         option.value=value;
@@ -50,14 +54,23 @@
     function update(){
       digital.hidden=mode==='image'&&!recognized;uploads.hidden=mode==='digital';
       photoButton.setAttribute('aria-pressed',String(mode==='image'));textButton.setAttribute('aria-pressed',String(mode==='digital'));
+      const explicitHeaders=solution.value.split(/\r?\n/).map(line=>
+        /^\s*(?:\[([a-d])\]|\(([a-d])\)|([a-d])\)|Item\s+\(([a-d])\))(?=\s|$)/i.exec(line))
+        .filter(Boolean).map(match=>match.slice(1).find(Boolean).toLowerCase());
       const missingItemHeader=itemSelect?.value==='complete' &&
-        !solution.value.split(/\r?\n/).some(line=>
-          /^\s*(?:\[[a-d]\]|\([a-d]\)|[a-d]\)|Item\s+\([a-d]\))(?=\s|$)/i.test(line));
+        !explicitHeaders.some(id=>itemIds.includes(id));
+      const invalidItemHeader=itemSelect?.value==='complete' &&
+        explicitHeaders.some(id=>!itemIds.includes(id));
       submit.disabled=busy||!ready()||!check.checked||
         (!recognized&&mode!=='digital')||!solution.value.trim()||
-        Boolean(itemSelect&&!itemSelect.value)||missingItemHeader;
-      if(missingItemHeader)
-        status.textContent='Identifique o item no início da linha (por exemplo, [a] 35) ou selecione um único item.';
+        Boolean(itemSelect&&!itemSelect.value)||!itemsAvailable||
+        missingItemHeader||invalidItemHeader;
+      if(!itemsAvailable)
+        status.textContent='Os itens da pauta estão indisponíveis no catálogo; atualize o problema antes de corrigir.';
+      else if(invalidItemHeader)
+        status.textContent='A resposta contém um item que não pertence à pauta deste problema.';
+      else if(missingItemHeader)
+        status.textContent=`Identifique o item no início da linha (por exemplo, [${itemIds[0]}] resposta) ou selecione um único item.`;
     }
     function choose(value){
       if(busy)return;mode=value;recognized=null;attempt=null;attemptText=null;auditKey=null;check.checked=false;solution.readOnly=false;result.replaceChildren();
