@@ -109,3 +109,40 @@ def test_no_key_fails_before_credential_or_environment_changes(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(SystemExit, match="OPENAI_API_KEY"):
         L["configure"]()
+
+
+def test_explicit_budget_extension_preserves_previous_calls_and_is_idempotent(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    gate.send(
+        lambda _client, _request, **_options: FakeResponse(L["MODEL_SEMANTIC"]),
+        object(), FakeRequest("rubric_decision", reasoning={"effort": "medium"}))
+    assert gate.calls == 1
+    old_reserved = gate.reserved
+
+    extended = L["LiveBudget"](tmp_path, authorize_extension=True)
+    assert extended.calls == 1
+    assert extended.reserved == old_reserved
+    assert extended.cap_usd == L["EXTENDED_CAP_USD"]
+    assert extended.max_calls == L["EXTENDED_MAX_CALLS"]
+
+    restarted = L["LiveBudget"](tmp_path)
+    assert restarted.cap_usd == L["EXTENDED_CAP_USD"]
+    assert restarted.max_calls == L["EXTENDED_MAX_CALLS"]
+    assert restarted.calls == 1
+    assert restarted.reserved == old_reserved
+    rows = [json.loads(line) for line in restarted.ledger.read_text().splitlines()]
+    assert len([r for r in rows if r.get("kind") == "budget_extension"]) == 1
+
+    L["LiveBudget"](tmp_path, authorize_extension=True)
+    rows = [json.loads(line) for line in restarted.ledger.read_text().splitlines()]
+    assert len([r for r in rows if r.get("kind") == "budget_extension"]) == 1
+
+
+def test_stopped_provider_requires_diagnosis_before_budget_extension(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    gate.halted = True
+    gate.record(kind="halted", error_type="ProviderError")
+    with pytest.raises(L["DemoBudgetError"]):
+        L["LiveBudget"](tmp_path, authorize_extension=True)
+    assert not any(json.loads(line).get("kind") == "budget_extension"
+                   for line in gate.ledger.read_text().splitlines())
