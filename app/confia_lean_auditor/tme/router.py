@@ -419,6 +419,7 @@ def decide(case_id: str, body: Union[HumanDecisionRequest, EvaluatorDecisionRequ
         raise HTTPException(409, "Transcrição indisponível.") from None
     if not reviewed or reviewed[0].latest_revision.status != "ACCEPTED":
         raise HTTPException(409, "Confira a transcrição antes da decisão.")
+    from .audit_models import TMEAuditResult
     source_hash = result_hash = suggestion = None
     if body.audit_run_id:
         try:
@@ -438,7 +439,6 @@ def decide(case_id: str, body: Union[HumanDecisionRequest, EvaluatorDecisionRequ
         if body.tme_item_id:
             # Bind a *single rubric item*, not a fraction of the full score.
             # Both the selected item and the accepted student source must agree.
-            from .audit_models import TMEAuditResult
             if not isinstance(run.result, TMEAuditResult):
                 raise HTTPException(422, "Decisão por item exige resultado SPECIALIZED.")
             segments = [segment for segment in run.source.provenance.revision.segments
@@ -459,6 +459,9 @@ def decide(case_id: str, body: Union[HumanDecisionRequest, EvaluatorDecisionRequ
                 suggestion = None
                 if not (body.override_reason or "").strip():
                     raise HTTPException(422, "Item indeterminado: justifique a decisão manual.")
+    if body.audit_run_id and not body.tme_item_id and isinstance(run.result, TMEAuditResult):
+        if suggestion is None and not (body.override_reason or "").strip():
+            raise HTTPException(422, "A nota automática não foi determinada: justifique a adjudicação docente.")
     if suggestion is not None and Decimal(str(body.final_points)) != suggestion and not body.override_reason:
         raise HTTPException(422, "Informe o motivo da decisão diferente da sugestão.")
     decision = EvaluatorDecision(**body.model_dump(), case_id=case_id,
