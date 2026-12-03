@@ -151,3 +151,58 @@ test('Faixa parcial não oculta obrigações ainda pendentes do item (a)', () =>
   assert.equal(boxes.filter(b=>b.dataset.mathematicalStatus==='indeterminate').length,3);
   assert.ok(!rows.some(r=>r.children[0].children[0].textContent==='Etapa da correção'));
 });
+
+
+for (const [problem, expectedIds] of [
+  [1, ['a', 'b', 'c', 'd']],
+  [2, ['a', 'b', 'c']],
+  [3, ['a', 'b', 'c']],
+  [4, ['a', 'b', 'c']],
+  [5, ['a', 'b', 'c', 'd']],
+]) {
+  test('P' + problem + ': todos os itens da pauta ficam juntos, mesmo com somente (a) enviado', () => {
+    const root = {};
+    const document = {createElement:tag=>new Element(tag)};
+    vm.runInNewContext(fs.readFileSync('app/confia_lean_auditor/static/tme/workspace-report.js','utf8'),
+      {window:root,document});
+    const config=JSON.parse(fs.readFileSync(
+      'examples/pautas/tme2_problem' + problem + '.v1.json','utf8'));
+    assert.deepEqual(config.items.map(item=>item.id),expectedIds);
+    const items=config.items.map((item,index)=>({
+      item_id:item.id,max_points:item.max_points,
+      status:index===0?'decided':'indeterminate',
+      points_awarded:index===0?2:null,
+      known_points:index===0?2:0,
+      possible_points:index===0?2:item.max_points,
+      needs_review:index!==0,obligations:[],children:[],
+    }));
+    const data={schema_version:'tme-audit-result.v1',score:null,
+      max_score:config.max_score,input_warnings:[],
+      assessment:{items,needs_review:true},
+      pauta:{obligations:[],items:config.items},
+      bridge:{auditor:{records:[],facts:[]}}};
+    const host=new Element('div');
+    root.ConfiaWorkspaceReport.render(data,host,{tmeItemScope:'a'});
+    const criteria=walk(host).find(e=>e.className==='dense-criteria tme-criteria');
+    assert.ok(criteria);
+    assert.equal(criteria.open,false,'O grupo principal pode permanecer recolhido');
+    assert.match(criteria.children[0].textContent,
+      new RegExp('Critérios da pauta · '+expectedIds.length+' itens'));
+    // All direct children become visible with ONE click on "Critérios".
+    assert.equal(criteria.children.length,expectedIds.length+1);
+    const directItems=criteria.children.slice(1);
+    assert.ok(directItems.every(e=>e.tag==='details' && e.className==='audit-criterion'));
+    assert.deepEqual(directItems.map(e=>e.dataset.criterionId),expectedIds);
+    assert.deepEqual(directItems.map(e=>e.children[0].children[0].textContent),
+      expectedIds.map(id=>'Item ('+id+')'));
+    assert.ok(directItems.every(e=>e.open===false),
+      'Cada item mantém a possibilidade de expandir somente seus próprios detalhes');
+    assert.equal(directItems[0].children[0].children[1].textContent,
+      '2 / '+config.items[0].max_points);
+    assert.ok(!walk(criteria).some(e=>
+      e.tag==='summary'&&e.textContent.includes('Outros itens da pauta')),
+      'Não deve haver uma segunda expansão para os demais itens');
+    assert.match(walk(host).map(e=>e.textContent).join(' '),
+      /Escopo informado pelo professor: item \(a\)/);
+  });
+}
