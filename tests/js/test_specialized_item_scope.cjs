@@ -5,7 +5,13 @@ const {pilot, walk, text} = require('./tme-dom.cjs');
 const catalog = [{
   problem_id: 'TME2026P1',
   title: 'Problema 1',
-  statement: 'Calcule 731 - 137.'
+  statement: 'Calcule 731 - 137.',
+  statement_blocks: [
+    {type:'text',item_id:'a',text:'Item (a)'},
+    {type:'text',item_id:'b',text:'Item (b)'},
+    {type:'text',item_id:'c',text:'Item (c)'},
+    {type:'text',item_id:'d',text:'Item (d)'}
+  ]
 }];
 
 const find = (ui, label) => walk(ui.root).find(
