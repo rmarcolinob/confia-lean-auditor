@@ -7,10 +7,18 @@ const Scan = require('../../app/confia_lean_auditor/static/tme/scan-model.js');
 const { flush } = require('./capture-dom.cjs');
 function element(tag) {
   return { tag, children: [], style: { setProperty(name, value) { this[name] = value; } }, dataset: {}, attributes: {}, handlers: {}, textContent: '', className: '', value: '',
-    prepend(...items) { this.children.unshift(...items); },
-    append(...items) { this.children.push(...items); }, appendChild(item) { this.append(item); return item; },
-    removeChild(item) { this.children.splice(this.children.indexOf(item),1); },
-    replaceChildren(...items) { this.children = items; },
+    prepend(...items) { items.forEach(item => { if (item && typeof item === 'object') item.parentNode = this; }); this.children.unshift(...items); },
+    append(...items) { items.forEach(item => { if (item && typeof item === 'object') item.parentNode = this; }); this.children.push(...items); }, appendChild(item) { this.append(item); return item; },
+    before(...items) {
+      const parent = this.parentNode;
+      if (!parent) return; // Detached DOM node: native Element.before is a no-op.
+      const index = parent.children.indexOf(this);
+      if (index < 0) return;
+      items.forEach(item => { if (item && typeof item === 'object') item.parentNode = parent; });
+      parent.children.splice(index, 0, ...items);
+    },
+    removeChild(item) { const index = this.children.indexOf(item); if (index >= 0) { this.children.splice(index,1); if (item && typeof item === 'object') item.parentNode = null; } },
+    replaceChildren(...items) { this.children.forEach(item => { if (item && typeof item === 'object') item.parentNode = null; }); this.children = []; this.append(...items); },
     addEventListener(event, handler) { this.handlers[event] = handler; },
     setAttribute(name, value) { this.attributes[name] = value; },
     getAttribute(name) { return this.attributes[name]; }, focus() { this.focused = true; },
