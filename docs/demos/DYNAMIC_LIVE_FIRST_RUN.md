@@ -37,10 +37,52 @@ apagar ledger, reiniciar contadores, trocar modelos por conta própria
 ou fazer chamadas duplicadas. Revisar o diagnóstico antes de ensaiar.
 As reservas operacionais não constituem estimativa garantida da fatura.
 
-Se o servidor LIVE ainda estiver em execução: http://127.0.0.1:8890/.
-Se não estiver, iniciar com o comando anteriormente utilizado para
-scripts/run_teacher_direct_live.py --serve. O modo offline em 8888
-não pode ser usado como comprovação de IA real.
+### Bloqueio real após os testes SPECIALIZED
+
+O primeiro diagnóstico do coordenador mostrou **86 chamadas reservadas**,
+todas com resposta, **US$ 24,94 de reserva cumulativa / US$ 25,00** e
+14 chamadas restantes no contador. O bloqueio é por reserva (somente
+US$ 0,06 disponíveis), não por falha de provider nem por custo real
+necessariamente faturado. Essas chamadas e artefatos NÃO devem ser apagados.
+
+Para um novo ensaio, existe uma extensão **opcional, explicitamente
+autorizada pelo operador**, para **US$ 35,00 de reserva operacional TOTAL**
+e **140 chamadas TOTAL**, acumulando a fase anterior: acréscimo de
+**US$ 10 em reserva operacional e 40 chamadas permitidas**.
+Não é uma autorização implícita e não equivale a teto de cobrança real.
+
+A opção só funciona se já existir a extensão inicial de
+US$ 25 / 100 chamadas, se o ledger estiver íntegro, se o
+ensaio não tiver sido interrompido por erro e se não existir
+o arquivo STOP. A extensão é permanente/idempotente no ledger; repetir
+a flag não concede uma terceira cota.
+
+**Se o operador decidir autorizar esse limite adicional:**
+
+1. Pare o servidor LIVE atual com Control+C.
+2. Inicie novamente na pasta do projeto com o comando abaixo, no
+   terminal que contém OPENAI_API_KEY (nunca divulgar a chave):
+
+~~~sh
+~/Documents/confia-lean-auditor/.venv/bin/python scripts/run_teacher_direct_live.py --serve --authorize-dynamic-run
+~~~
+
+3. Em outro terminal, execute o diagnóstico read-only:
+
+~~~sh
+~/Documents/confia-lean-auditor/.venv/bin/python scripts/diagnose_dynamic_live.py
+~~~
+
+O resultado deve manter chamadas_reservadas=86, trazer
+limite_chamadas=140, reserva_maxima_usd=35.00,
+reserva_restante_usd=10.06 e
+pode_ensaio_dynamic_2criterios_sem_preparacao_ia=true,
+**desde que não tenha havido mais chamadas entre as consultas**.
+Nunca use --authorize-extended-run como forma de redefinir a fase DYNAMIC.
+
+Se o servidor LIVE já estiver ligado e não houver autorização adicional,
+**não tente a avaliação paga** enquanto o diagnóstico permanecer bloqueado.
+O modo offline em 8888 não comprova IA real.
 
 ## Entrada do professor
 
