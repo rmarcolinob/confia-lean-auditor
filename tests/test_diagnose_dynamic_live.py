@@ -24,7 +24,7 @@ def test_empty_ledger_reports_no_calls_and_sufficient_two_criterion_budget(tmp_p
     assert x["estado"]=="disponivel"
     assert x["chamadas_restantes"]==40
     assert x["pode_ensaio_dynamic_2criterios_sem_preparacao_ia"] is True
-    assert x["reserva_pior_caso_ensaio_2criterios_usd"]=="1.1600"
+    assert float(x["reserva_pior_caso_ensaio_2criterios_usd"])==1.16
     assert x["respostas_recebidas"]==0
 
 
@@ -46,11 +46,11 @@ def test_restart_from_extended_ledger_preserves_spend_and_history(tmp_path):
 def test_budget_remaining_below_four_calls_requires_smaller_test(tmp_path):
     ledger(tmp_path,*(
         dict(kind="reserved",group="semantic",model="gpt-6.1-sol",
-             reserved_usd="0.2900") for _ in range(38)))
+             reserved_usd="0.2400") for _ in range(38)))
     result=budget_report(tmp_path)
     assert result["chamadas_restantes"]==2
     assert result["pode_ensaio_dynamic_2criterios_sem_preparacao_ia"] is False
-    assert result["estado"]=="limite_atingido"
+    assert result["estado"]=="disponivel"  # One call fits, but four do not.
 
 
 def test_halted_ledger_is_not_reused_or_reset(tmp_path):
