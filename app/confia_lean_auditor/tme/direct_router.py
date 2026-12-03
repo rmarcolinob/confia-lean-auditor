@@ -1,7 +1,7 @@
 """Teacher intake only: existing cases, immutable sources and audit services."""
 from typing import Literal, Optional
 from types import SimpleNamespace
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
@@ -31,14 +31,13 @@ class DirectSolution(SubmissionModel):
     allow_preparation_review: bool = False
     policy_profile: Literal['FORMATIVE_LIST', 'SCHOOL_EXAM'] = 'SCHOOL_EXAM'
 
-    @field_validator('solution')
-    @classmethod
-    def nonblank(cls, value):
-        if not value.strip(): raise ValueError('empty solution')
-        return value
-
     @model_validator(mode='after')
     def diagram_source(self):
+        # A drawing-only P2(a) has no mathematical text. A single whitespace
+        # snapshot is an explicit empty text source, not student mathematics;
+        # only a confirmed structured drawing can authorize that case.
+        if not self.solution.strip() and not self.tme_diagrams:
+            raise ValueError('empty solution without structured student diagram')
         if self.tme_diagrams is not None:
             if (not self.tme_diagrams or self.problem_id != 'TME2026P2'
                     or self.tme_item_id != 'a' or self.original is None
