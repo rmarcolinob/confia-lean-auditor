@@ -1,5 +1,8 @@
 # Correção direta em página única — 10/12/2026
 
+> **Atualização de 02/12/2026 — SPECIALIZED P1–P5:** a seção histórica abaixo descreve o antigo modo de foto somente para pré-visualização. O percurso direto agora recebe imagem/PDF com **transcrição textual digitada e conferida pelo professor**, preservando o original; o P2(a) aceita ainda **diagrama posicional estruturado e confirmado** (inclusive somente desenho). Isso **não é OCR automático**. A descrição da nova implementação e os testes por problema estão em [SPECIALIZED_P1_P5_OPERABILIDADE_10DEZ.md](SPECIALIZED_P1_P5_OPERABILIDADE_10DEZ.md). As verificações reais do Semantic B nos problemas P2–P5 permanecem pendentes.
+
+
 Atualização de 28/11/2026 na branch local `codex/teacher-direct-dec10`, sobre `58253fa4b41f039a2ab6949eec7b5fbf55ecacc3`, que descende do HEAD do PR #11 `f16314e440ce43587843105cae6ee64f943c8de6`. Esta página substitui o roteiro inicial de entrada com transcrição manual. A implementação anterior e seu relatório permanecem no histórico Git.
 
 ## Interface entregue
