@@ -379,7 +379,11 @@
       );
       statement.append(rendered);
       rendered.updateStatementLayout();
-      preparation=window.ConfIATeacherDirect.create({host:intake,problemId:select.value,setBusy:value=>{state.busy=value;},onOpen:id=>openCase(id).catch(showError)});
+      const tmeItemIds=Array.isArray(selected.statement_blocks)
+        ?selected.statement_blocks.filter(block=>block.type==="text"&&block.item_id).map(block=>block.item_id)
+        :[];
+      preparation=window.ConfIATeacherDirect.create({host:intake,problemId:select.value,
+        tmeItemIds,setBusy:value=>{state.busy=value;},onOpen:id=>openCase(id).catch(showError)});
     });
     const advanced=node('details');advanced.append(node('summary','Outras entradas existentes'));
     advanced.append(btn('Foto / scan ou escrita digital',()=>newLegacyCase(),'secondary'));
