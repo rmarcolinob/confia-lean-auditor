@@ -107,6 +107,7 @@ def diagnose(run, data):
         for item in assessment.get("items", [])
     ]
     statuses, sem_decisions, errors = Counter(), Counter(), Counter()
+    by_item = {}
     details = []
     for evidence in ((result.get("bridge") or {}).get("evidence") or {}).get("obligations", []):
         status = evidence.get("status") or "unknown"
@@ -117,11 +118,20 @@ def diagnose(run, data):
             sem_decisions[decision] += 1
             if trace.get("error_type"):
                 errors[trace["error_type"]] += 1
+        obligation_id = evidence.get("obligation_id") or ""
+        item_id = obligation_id.split(".")[0]
+        if item_id not in by_item:
+            by_item[item_id] = Counter()
+        by_item[item_id][status] += 1
+        if trace:
+            by_item[item_id]["pareceres_registrados"] += 1
+            if trace.get("error_type"):
+                by_item[item_id]["erros_semanticos"] += 1
         details.append(dict(
-            criterio=evidence.get("obligation_id"),
+            criterio=obligation_id,
             estado=status,
             origem=evidence.get("origin"),
-            semantic_b_chamado=bool(trace),
+            tentativa_semantica_registrada=bool(trace),
             decisao_semantica=trace.get("decision") if trace else None,
             erro_semantico=trace.get("error_type") if trace else None,
             resposta_do_modelo=bool((trace or {}).get("provider", {}).get("response_id")),
@@ -131,6 +141,7 @@ def diagnose(run, data):
                 evidencias_por_estado=dict(statuses),
                 pareceres_semanticos=dict(sem_decisions),
                 erros_semanticos=dict(errors),
+                resultados_semanticos_por_item={k:dict(v) for k,v in sorted(by_item.items())},
                 obrigacoes=details,
                 provider=ledger_summary(data))
 
@@ -139,11 +150,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case-id", help="Identificador do caso exibido na URL.")
     parser.add_argument("--data-dir", type=Path, default=DATA)
+    parser.add_argument("--details", action="store_true",
+                        help="Incluir estado de cada obrigação, sem texto do participante.")
     args = parser.parse_args(argv)
     try:
         data = args.data_dir.resolve(strict=True)
         run = select_run(data, args.case_id)
-        print(json.dumps(diagnose(run, data), ensure_ascii=False, indent=2))
+        report = diagnose(run, data)
+        if not args.details:
+            report.pop("obrigacoes", None)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     except (OSError, ValueError) as exc:
         print("Diagnóstico indisponível: " + type(exc).__name__, file=sys.stderr)
         return 2
