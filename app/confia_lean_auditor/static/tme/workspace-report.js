@@ -62,7 +62,7 @@
     summary.append(
       n("span",scoped?`Sugestão ConfIA · Item (${scoped.item_id})`:"Sugestão ConfIA","quiet-label"),
       n("p",shown,"review-score"),
-      n("p",scoped?(itemKnown?(scoped.needs_review?"Pontuação do item determinada · conferência humana recomendada":"Pontuação do item determinada"):"Pontuação do item não determinada — revisão necessária"):(a.needs_review?"Sugestão provisória — revisão necessária":"Análise concluída"),"review-verdict")
+      n("p",scoped?(itemKnown?(scoped.needs_review?"Pontuação do item determinada · conferência humana recomendada":"Pontuação do item determinada"):"Pontuação do item não determinada — revisão necessária"):(totalKnown?(a.needs_review?"Pontuação calculada · conferência docente recomendada":"Análise concluída"):"Pontuação não determinada · revisão necessária"),"review-verdict")
     );
     if(scoped)summary.append(n("p",
       `Escopo informado pelo professor: item (${scoped.item_id}). Total da questão (${fmt(data.max_score)} pontos): ${totalKnown?fmt(data.score):"não determinado"}.`));
