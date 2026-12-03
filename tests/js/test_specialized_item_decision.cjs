@@ -22,7 +22,7 @@ function makeRun(first=items[0]){
       pauta:{obligations:[],items:line.map(i=>({id:i.item_id,children:[]}))},
       bridge:{auditor:{records:[],facts:[]}}}};
 }
-async function screen(first){
+async function screen(first,{itemScope=true}={}){
   const current={
     case_id:cid,submission_id:'sub_'+'b'.repeat(32),source_mode:'TEXT',
     problem_id:'TME2026P1',external_candidate_ref:'PROVA-1'
@@ -39,7 +39,7 @@ async function screen(first){
       if(url==='/tme/cases/'+cid+'/transcriptions/tr_demo')
         return reply({transcription:{transcription_id:'tr_demo'},
           revisions:[{revision_number:1,segments:[{segment_id:'text:0',page_index:0,order:0,
-            kind:'text',text:'35',tme_item_id:'a'}]}],
+            kind:'text',text:'35',...(itemScope?{tme_item_id:'a'}:{})}]}],
           acceptances:[{revision_number:1,acceptance_id:'accept_auto'}]});
       return undefined;
     }});
@@ -75,4 +75,27 @@ test('item indeterminado não ganha 0 automático e exige justificativa humana',
   assert.equal(walk(pane).find(n=>n.tag==='button'&&n.textContent==='Usar sugestão').disabled,true);
   const input=walk(pane).find(n=>n.name==='final');input.value='0';input.handlers.input();
   assert.equal(walk(pane).find(n=>n.name==='reason').required,true);
+});
+
+test('nota total pendente exige adjudicação humana justificada em vez de terminar sem nota',async()=>{
+  const ui=await screen(items[0],{itemScope:false});
+  const pane=walk(ui.root).find(n=>n.id==='evaluator-decision');
+  assert.match(text(pane),/Para concluir, o professor deve informar a pontuação final/);
+  assert.equal(walk(pane).find(n=>n.tag==='button'&&n.textContent==='Usar sugestão').disabled,true);
+  const final=walk(pane).find(n=>n.name==='final');
+  final.value='1';final.handlers.input();
+  const reason=walk(pane).find(n=>n.name==='reason');
+  assert.equal(reason.required,true);
+  await ui.click('Finalizar correção');
+  assert.equal(ui.calls.filter(c=>c.url.endsWith('/decision')&&c.options.method==='POST').length,0);
+  reason.value='Conferência docente dos critérios do problema inteiro.';
+  reason.handlers.input();
+  await ui.click('Finalizar correção');
+  const write=ui.calls.find(c=>c.url.endsWith('/decision')&&c.options.method==='POST');
+  assert.ok(write);
+  const payload=JSON.parse(write.options.body);
+  assert.equal(payload.final_points,1);
+  assert.equal(payload.max_points,20);
+  assert.equal(payload.override_reason,reason.value);
+  assert.equal(Object.hasOwn(payload,'tme_item_id'),false);
 });
