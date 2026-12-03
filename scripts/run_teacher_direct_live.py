@@ -30,6 +30,10 @@ CAP_USD = Decimal("10.00")
 MAX_CALLS = 40
 EXTENDED_CAP_USD = Decimal("25.00")
 EXTENDED_MAX_CALLS = 100
+# Separate, explicit opt-in for the DYNAMIC validation phase.
+# These are cumulative TOTALS, never a fresh ledger or a billing ceiling.
+DYNAMIC_CAP_USD = Decimal("35.00")
+DYNAMIC_MAX_CALLS = 140
 MAX_BODY_BYTES = 65536
 MAX_INPUT_RESERVE = 100000
 SEMANTIC_FORMATS = {"rubric_decision", "dynamic_credit_decision"}
@@ -45,7 +49,7 @@ class DemoBudgetError(RuntimeError):
 
 
 class LiveBudget:
-    def __init__(self, folder, *, authorize_extension=False):
+    def __init__(self, folder, *, authorize_extension=False, authorize_dynamic_run=False):
         self.folder = Path(folder)
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.ledger = self.folder / "provider-ledger.jsonl"
@@ -55,6 +59,8 @@ class LiveBudget:
         self.cap_usd = CAP_USD
         self.max_calls = MAX_CALLS
         self.halted = False
+        if authorize_extension and authorize_dynamic_run:
+            raise DemoBudgetError("Autorize uma única fase de orçamento por inicialização.")
         if self.ledger.exists():
             entries = [json.loads(line) for line in self.ledger.read_text().splitlines()]
             if not entries or entries[0].get("kind") != "plan" or entries[0].get("cap_usd") != str(CAP_USD):
@@ -67,10 +73,18 @@ class LiveBudget:
                     self.halted = True
                 elif entry.get("kind") == "budget_extension":
                     if (entry.get("cap_usd") != str(EXTENDED_CAP_USD)
-                            or entry.get("max_calls") != EXTENDED_MAX_CALLS):
-                        raise DemoBudgetError("Extensão do ledger inválida.")
+                            or entry.get("max_calls") != EXTENDED_MAX_CALLS
+                            or self.cap_usd != CAP_USD):
+                        raise DemoBudgetError("Extensão do ledger inválida ou fora de ordem.")
                     self.cap_usd = EXTENDED_CAP_USD
                     self.max_calls = EXTENDED_MAX_CALLS
+                elif entry.get("kind") == "dynamic_budget_extension":
+                    if (entry.get("cap_usd") != str(DYNAMIC_CAP_USD)
+                            or entry.get("max_calls") != DYNAMIC_MAX_CALLS
+                            or self.cap_usd != EXTENDED_CAP_USD):
+                        raise DemoBudgetError("Extensão DYNAMIC inválida ou fora de ordem.")
+                    self.cap_usd = DYNAMIC_CAP_USD
+                    self.max_calls = DYNAMIC_MAX_CALLS
         else:
             fd = os.open(str(self.ledger), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as out:
@@ -78,16 +92,28 @@ class LiveBudget:
                     max_calls=MAX_CALLS, semantic_model=MODEL_SEMANTIC,
                     preparation_model=MODEL_PREPARATION,
                     reservation_basis="project-historical-2026-11-not-a-billing-cap")) + "\n")
-        if authorize_extension and self.cap_usd != EXTENDED_CAP_USD:
+        if authorize_extension and self.cap_usd == CAP_USD:
             if self.halted or (self.folder / "STOP").exists():
                 raise DemoBudgetError("Ensaio interrompido: revise a causa antes de autorizar mais chamadas.")
-            # Explicit CLI authorization is durable. Never erase/reset
-            # previous reservations or attempts.
+            # Original explicit extension: persisted and never reset.
             self.record(kind="budget_extension", cap_usd=str(EXTENDED_CAP_USD),
                         max_calls=EXTENDED_MAX_CALLS,
                         reason="explicit_operator_cli_authorization")
             self.cap_usd = EXTENDED_CAP_USD
             self.max_calls = EXTENDED_MAX_CALLS
+        if authorize_dynamic_run and self.cap_usd != DYNAMIC_CAP_USD:
+            if self.cap_usd != EXTENDED_CAP_USD or self.max_calls != EXTENDED_MAX_CALLS:
+                raise DemoBudgetError("Fase DYNAMIC exige a extensão anterior (100 chamadas / US$ 25).")
+            if self.halted or (self.folder / "STOP").exists():
+                raise DemoBudgetError("Ensaio interrompido: diagnostique antes de autorizar a fase DYNAMIC.")
+            # New explicit authorization expands the cumulative reserve only
+            # after checking ledger continuity. No requests are sent here.
+            self.record(kind="dynamic_budget_extension",
+                        cap_usd=str(DYNAMIC_CAP_USD), max_calls=DYNAMIC_MAX_CALLS,
+                        previous_cap_usd=str(EXTENDED_CAP_USD),
+                        reason="explicit_operator_dynamic_validation")
+            self.cap_usd = DYNAMIC_CAP_USD
+            self.max_calls = DYNAMIC_MAX_CALLS
 
     def record(self, **fields):
         entry = dict(at=utc(), **fields)
@@ -240,9 +266,13 @@ def main():
     parser.add_argument("--port", type=int, default=8890)
     parser.add_argument("--authorize-extended-run", action="store_true",
                         help="Autorizar explicitamente até 100 chamadas e US$ 25 de reserva total, preservando o ledger.")
+    parser.add_argument("--authorize-dynamic-run", action="store_true",
+                        help="Autorizar a fase DYNAMIC: até 140 chamadas e US$ 35 de reserva TOTAL acumulada (+US$ 10), sem apagar o ledger.")
     args = parser.parse_args()
-    if args.authorize_extended_run and not args.serve:
+    if (args.authorize_extended_run or args.authorize_dynamic_run) and not args.serve:
         parser.error("A extensão precisa ser autorizada junto com --serve.")
+    if args.authorize_extended_run and args.authorize_dynamic_run:
+        parser.error("Selecione somente uma extensão de orçamento por inicialização.")
     configure()
     creds = account()
     from confia_lean_auditor.main import app
@@ -250,7 +280,8 @@ def main():
     if not args.serve:
         return
     gate = LiveBudget(DATA / "budget-control",
-                      authorize_extension=args.authorize_extended_run)
+                      authorize_extension=args.authorize_extended_run,
+                      authorize_dynamic_run=args.authorize_dynamic_run)
     import httpx
     import uvicorn
     original = httpx.Client.send
