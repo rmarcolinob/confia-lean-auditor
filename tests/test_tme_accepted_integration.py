@@ -359,3 +359,27 @@ def test_scoped_item_decision_requires_justification_to_override(offline, monkey
     assert response.status_code == 201, response.text
     assert Decimal(response.json()['suggested_points']) == item.points_awarded
     assert Decimal(response.json()['final_points']) == item.points_awarded - 1
+
+
+def test_unresolved_specialized_total_requires_justified_human_grade(offline, monkeypatch):
+    """Real technical ambiguity must not masquerade as an automatic numeric grade."""
+    monkeypatch.setenv('CONFIA_SPECIALIZED_POLICY', 'semantic-b-minimal.v1')
+    client, _, _ = offline
+    base, _, _, request = prepare(client, 1, {'a': '137'})
+    run, stored = execute(client, base, request)
+    assert stored.result.score is None
+    body = dict(audit_run_id=run['audit_run_id'], max_points=20,
+                final_points=1)
+    rejected = client.post(base + '/decision', json=body)
+    assert rejected.status_code == 422, rejected.text
+    approved = client.post(base + '/decision', json={
+        **body,
+        'override_reason': 'Adjudicação docente após examinar os critérios pendentes.'
+    })
+    assert approved.status_code == 201, approved.text
+    final = approved.json()
+    assert final['suggested_points'] is None
+    assert Decimal(final['final_points']) == 1
+    assert Decimal(final['max_points']) == 20
+    assert final['override_reason']
+    assert final.get('tme_item_id') is None
