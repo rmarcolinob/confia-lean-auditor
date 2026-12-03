@@ -105,3 +105,49 @@ test('evidências compartilhadas por caminhos alternativos aparecem uma vez por 
   assert.ok(!walk(criteria).some(e=>e.textContent==='Verificação matemática da evidência encontrada.'),
     'Uma evidência indeterminada não deve ser anunciada como verificada');
 });
+
+test('Faixa parcial não oculta obrigações ainda pendentes do item (a)', () => {
+  const root = {};
+  const document = { createElement: tag => new Element(tag) };
+  vm.runInNewContext(fs.readFileSync('app/confia_lean_auditor/static/tme/workspace-report.js','utf8'),
+    {window:root,document});
+  const obligation=(id,status)=>({
+    obligation_id:id,effective_status:status,verification_source:'deterministic',
+    source_claim_ids:[],metadata:{},
+  });
+  const identify=obligation('a.identifies_137','supported');
+  const subtract=obligation('a.constructs_subtraction','indeterminate');
+  const result=obligation('a.result_594','indeterminate');
+  const arithmetic=obligation('a.arithmetic_error_only','indeterminate');
+  const leaf=(id,max,obligations,status='indeterminate')=>({
+    item_id:id,status,max_points:max,known_points:status==='decided'?max:0,
+    possible_points:max,points_awarded:status==='decided'?max:null,
+    needs_review:status!=='decided',obligations,children:[],
+  });
+  const full=leaf('a.full',3,[identify,subtract,result]);
+  const arithmeticOnly=leaf('a.arithmetic_only',2,[identify,subtract,arithmetic]);
+  const identification=leaf('a.identification',1,[identify],'decided');
+  const item={item_id:'a',status:'indeterminate',known_points:1,possible_points:3,
+    points_awarded:1,max_points:3,needs_review:true,selected_band:'a.identification',
+    obligations:[identify,subtract,result,arithmetic],
+    children:[full,arithmeticOnly,identification]};
+  const data={schema_version:'tme-audit-result.v1',score:null,max_score:20,
+    assessment:{items:[item],needs_review:true},input_warnings:[],
+    pauta:{obligations:[identify,subtract,result,arithmetic].map(o=>({
+      id:o.obligation_id,description:o.obligation_id.replace('a.','').replaceAll('_',' ')
+    })),items:[{id:'a',children:[{id:'a.full',children:[]},
+      {id:'a.arithmetic_only',children:[]},{id:'a.identification',children:[]}]}]},
+    bridge:{auditor:{records:[],facts:[]}}};
+  const host=new Element('div');
+  root.ConfiaWorkspaceReport.render(data,host,{});
+  const rows=walk(host).filter(e=>e.className==='audit-criterion');
+  assert.deepEqual(rows.map(r=>r.dataset.criterionId),
+    ['a','a.identification','a.full','a.arithmetic_only'],
+    'Exibir crédito obtido e demais caminhos de pontuação ainda em aberto');
+  assert.deepEqual(rows.map(r=>r.open),[false,true,true,true]);
+  const boxes=walk(host).filter(e=>e.className==='criterion-evidence');
+  assert.equal(boxes.length,4,'Cada obrigação matemática deve aparecer apenas uma vez');
+  assert.equal(boxes.filter(b=>b.dataset.mathematicalStatus==='supported').length,1);
+  assert.equal(boxes.filter(b=>b.dataset.mathematicalStatus==='indeterminate').length,3);
+  assert.ok(!rows.some(r=>r.children[0].children[0].textContent==='Etapa da correção'));
+});
