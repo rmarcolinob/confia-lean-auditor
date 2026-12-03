@@ -1,5 +1,6 @@
 """Literal accepted-item context for the minimal fallback, never mathematical facts."""
 import hashlib
+import re
 from types import SimpleNamespace
 
 from confia_lean_auditor.student_claims.evidence_units import evidence_units
@@ -54,6 +55,56 @@ def obligation_contexts(config, contexts, obligation_id):
     return requirement, selected
 
 
-def quotes_in_context(trace, contexts):
-    """Global literal validation alone cannot authorize evidence from another item."""
-    return all(any(q['text'] in c['source_text'] for c in contexts) for q in trace.get('quotes', []))
+_EXPLICIT_ITEM = re.compile(
+    r'^\\s*(?:\\[([a-d])\\]|\\(([a-d])\\)|([a-d])\\)|Item\\s+\\(([a-d])\\))\\s*
+,
+    re.IGNORECASE,
+)
+
+
+def _item_marker(text, item_id):
+    match = _EXPLICIT_ITEM.fullmatch(text)
+    return bool(match and next(v for v in match.groups() if v).lower() == item_id)
+
+
+def _labelled_windows(solution, context):
+    """Literal header+answer spans; never include the next item or inferred math."""
+    item = context['item_id']
+    for occurrence in context['occurrences']:
+        begin, end = occurrence['start'], occurrence['end']
+        start_of_line = solution.rfind('\\n', 0, begin) + 1
+        prefix = solution[start_of_line:begin]
+        if _item_marker(prefix, item):
+            yield solution[start_of_line:end]
+        elif not prefix.strip() and start_of_line:
+            previous = solution.rfind('\\n', 0, start_of_line-1) + 1
+            prior_line = solution[previous:start_of_line].rstrip('\\r\\n')
+            if _item_marker(prior_line, item):
+                yield solution[previous:end]
+
+
+def partition_quotes(trace, contexts, original_solution):
+    """Scope exact literal quotations to authorized items, including their labels.
+
+    A quote like "[b] 20" is allowed for an item (b) body "20", but a quote
+    from (a) is NOT authorized for (b) unless explicitly declared by the pauta.
+    Original provider text/offset receipts remain unchanged.
+    """
+    allowed, rejected = [], []
+    for quote in trace.get('quotes', []):
+        literal = quote['text']
+        authorized = any(
+            literal in context['source_text']
+            or any(literal in span for span in _labelled_windows(original_solution, context))
+            for context in contexts
+        )
+        (allowed if authorized else rejected).append(quote)
+    return allowed, rejected
+
+
+def quotes_in_context(trace, contexts, original_solution=None):
+    """Conservative source-level gate for any caller requiring all quotes."""
+    if original_solution is None:
+        return all(any(q['text'] in c['source_text'] for c in contexts)
+                   for q in trace.get('quotes', []))
+    return not partition_quotes(trace, contexts, original_solution)[1]
