@@ -120,3 +120,13 @@ body:is([data-view="cases"],[data-view="new"],[data-view="results"],[data-view="
 /* Discrete operational provenance within the existing queue rows. */
 .tme-row-identity { display: grid; gap: 3px; min-width: 0; }
 .tme-row-identity small { display: block; font-size: var(--confia-font-xs); font-weight: 500; color: var(--confia-muted); }
+
+/* CONFIA_TEACHER_BG_MATCH_HOME_V1: mesmo fundo da Home do Professor. */
+body:is([data-view="cases"], [data-view="new"], [data-view="results"]) {
+  background: linear-gradient(180deg, #F3F8FF 0%, #F6F9FE 56%, #FAFCFF 100%);
+  min-height: 100dvh;
+}
+body:is([data-view="cases"], [data-view="new"], [data-view="results"])
+  :is(.workspace-shell, main, #app) {
+  background: transparent;
+}

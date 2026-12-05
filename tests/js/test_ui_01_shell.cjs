@@ -11,7 +11,7 @@ const submissionId = "sub_" + "a".repeat(32);
 const record = { submission_id: submissionId, problem_id: "ITA2025Q1", snapshot_id: "snapshot:test",
   received_at: "2026-10-03T12:00:00Z", status: "RECEIVED", source: "tablet", capture_schema_version: "1.0",
   page_images: [{ filename: "page_1.png", page_index: 0 }] };
-async function page({ platformPresentation = false, hash = "", search = "", records = [], authRole = null, teacherReview = false,
+async function page({ platformPresentation = false, hash = "", search = "", records = [], authRole = null, demoRoles = false, teacherReview = false,
   contextSchools = [{ school_id: 'school-a', name: 'Escola A' }],
   classroomsBySchool = { 'school-a': [{ classroom_id: 'class-a', school_id: 'school-a', name: 'Turma A' }] },
   recordsByClass = null, assessmentsByClass = {}, studentsByClass = {},
@@ -53,6 +53,7 @@ async function page({ platformPresentation = false, hash = "", search = "", reco
   const panels = ['student-area', 'teacher-area', 'management-area'].map(id => get(`#${id}`));
   const location = { hash, search, replace(url) { this.redirected = url; } };
   const bodyClasses = new Set(authRole ? ['auth-enabled', 'auth-loading'] : []);
+  if (demoRoles) bodyClasses.add('confia-local-multi-role');
   const body = { classList: { contains: value => bodyClasses.has(value), remove: value => bodyClasses.delete(value) } };
   const history = Object.fromEntries(['pushState', 'replaceState'].map(method => [method, (_a, _b, url) => { location.hash = url; }]));
   const window = { addEventListener: (name, handler) => { events[name] = handler; } };
@@ -159,7 +160,7 @@ test('authenticated shell locks navigation to the server role and exposes logout
   assert.equal(teacher.get('.profile-switch').isConnected, false);
   assert(teacher.tabs.every(tab => !tab.isConnected));
   teacher.location.hash = '#student/resolve'; await teacher.events.hashchange();
-  assert.equal(teacher.location.hash, '#teacher/home');
+  assert.equal(teacher.location.redirected, '/tme?view=home');
   const manager = await page({ authRole: 'SCHOOL_MANAGER' });
   assert.equal(manager.calls.filter(call => call.url === '/problems').length, 0);
   assert.equal(manager.location.hash, '#management/overview');
@@ -258,7 +259,7 @@ test('teacher Alunos groups real Assessment items, statuses and legacy deliverie
     { ...bound(legacyId, null, null, 'ITA2025Q1'), assessment_id: null },
     { ...bound('sub_' + '8'.repeat(32), exam1, item12, 'ITA2025F2Q3'), classroom_id: 'class-b' },
   ];
-  const ui = await page({ hash: '#teacher/home', authRole: 'TEACHER',
+  const ui = await page({ hash: '#teacher/students', authRole: 'TEACHER',
     assessmentsByClass: { 'class-a': exams }, recordsByClass: { 'class-a': records },
     progressByAssessment: { [exam2]: { students: [{ submissions: { [item21]: sent2, [item22]: sent3 },
       correction_statuses: { [item21]: 'DECISION_FINALIZED', [item22]: 'RESULT_RELEASED' } }] } },
@@ -392,7 +393,7 @@ test('capture return query, deep links, invalid links and skip link preserve con
 });
 
 test('teacher cross-page modes preserve edits and cannot grant another role access',async()=>{
- const teacher=await page({authRole:'TEACHER'});
+ const teacher=await page({authRole:'TEACHER',hash:'#teacher/submissions'});
  assert(teacher.workspaceLinks.some(l=>l.getAttribute('href').includes('mode=specialized')));
  assert(teacher.workspaceLinks.some(l=>l.getAttribute('href').includes('mode=dynamic')));
  let blocked=false;teacher.window.ConfIATeacher.canLeave=()=>false;
@@ -403,8 +404,46 @@ test('teacher cross-page modes preserve edits and cannot grant another role acce
 });
 
 
-test('platform entry is neutral and authenticated module navigation keeps server role restrictions',async()=>{
- for(const role of ['STUDENT','TEACHER','SCHOOL_MANAGER','NETWORK_MANAGER']) {
+test('teacher entry redirects before displaying the old institutional home or loading its data',async()=>{
+ for(const hash of ['', '#', '#platform/home', '#teacher/home']) {
+  const ui=await page({platformPresentation:true,authRole:'TEACHER',hash});
+  assert.equal(ui.location.redirected,'/tme?view=home');
+  assert.equal(ui.window.presented,undefined);
+  assert(ui.bodyClasses.has('auth-loading'));
+  assert.deepEqual(ui.calls.map(call=>call.url),['/auth/me']);
+ }
+});
+test('existing teacher internal destinations remain accessible and both home links preserve edits',async()=>{
+ for(const view of ['exams','students','submissions','transcriptions','analysis']) {
+  const ui=await page({platformPresentation:true,authRole:'TEACHER',hash:'#teacher/'+view});
+  assert.equal(ui.location.redirected,undefined);
+  assert.equal(ui.window.ConfIAShell.current.view,view);
+  assert(!ui.bodyClasses.has('auth-loading'));
+  for(const destination of ['teacher','platform']) {
+   ui.window.ConfIATeacher.canLeave=()=>false;
+   assert.equal(ui.window.ConfIAShell.navigate(destination,'home'),false);
+   assert.equal(ui.location.redirected,undefined);
+   assert.equal(ui.location.hash,'#teacher/'+view);
+  }
+  ui.window.ConfIATeacher.canLeave=()=>true;
+  assert.equal(ui.window.ConfIAShell.navigate('platform','home'),true);
+  assert.equal(ui.location.redirected,'/tme?view=home');
+  assert.notEqual(ui.window.presented.profile,'platform');
+ }
+ const ui=await page({authRole:'TEACHER',hash:'#teacher/submissions'});
+ assert.equal(ui.window.ConfIAShell.navigate('teacher','home'),true);
+ assert.equal(ui.location.redirected,'/tme?view=home');
+});
+test('local multi-role demonstration retains its existing institutional entry',async()=>{
+ const ui=await page({platformPresentation:true,authRole:'TEACHER',demoRoles:true});
+ assert.equal(ui.location.redirected,undefined);
+ assert.equal(ui.location.hash,'#platform/home');
+ ui.window.ConfIAShell.navigate('teacher','home');
+ assert.equal(ui.location.hash,'#teacher/home');
+ assert.equal(ui.location.redirected,undefined);
+});
+test('other profiles retain institutional entry and authenticated module role restrictions',async()=>{
+ for(const role of ['STUDENT','SCHOOL_MANAGER','NETWORK_MANAGER']) {
   const ui=await page({platformPresentation:true,authRole:role});
   assert.equal(ui.location.hash,'#platform/home');
   assert.equal(ui.window.ConfIAShell.current.profile,'platform');

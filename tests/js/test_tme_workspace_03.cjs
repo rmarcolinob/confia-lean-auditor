@@ -8,7 +8,7 @@ test('exam names are formatted for display without rewriting the stored code',as
   const format=ui.window.ConfiaCorrectionWorkspace.displayExamName;
   for(const [code,label] of [['prova2','Prova 2'],['prova00231','Prova 00231'],['PROVA-1','Prova 1'],['ABC-7','Prova ABC-7'],['','Prova']]) assert.equal(format(code),label);
   assert.equal(ui.calls.find(c=>c.url==='/tme/cases').options.method,undefined);
-  assert.equal(walk(ui.root).find(e=>e.tag==='h1').textContent,'Correção SPECIALIZED');
+  assert.equal(walk(ui.root).find(e=>e.tag==='h1').textContent,'Correção — Avaliação estruturada');
   assert.match(text(find(ui,'case-information')),/Prova 1.*Questão 1/);
   assert.equal(ui.root.dataset.layout,'dashboard');
   assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0);
@@ -35,7 +35,12 @@ test('mobile statement moves the compact boundary before a fraction and expands 
   rich.getBoundingClientRect=()=>({top:200,height:130});
   rich.querySelectorAll=()=>[{getBoundingClientRect:()=>({top:250,bottom:280})}];
   statement.updateStatementLayout();assert.equal(content.style.maxHeight,'50px');assert.equal(content.dataset.clipped,'true');
-  await ui.click('Ver enunciado completo');assert.equal(content.style.maxHeight,'none');assert.equal(find(ui,'problem-rich-text'),rich);
+  await ui.click('Ver enunciado completo');
+  assert.equal(content.style.maxHeight,'clamp(220px, 34dvh, 320px)');
+  assert.equal(content.dataset.clipped,'false');
+  assert.equal(content.tabIndex,0);
+  assert.equal(content.getAttribute('aria-label'),'Enunciado da questão');
+  assert.equal(find(ui,'problem-rich-text'),rich);
   await ui.click('Recolher enunciado');assert.equal(content.style.maxHeight,'50px');
 });
 

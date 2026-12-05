@@ -19,7 +19,7 @@
     async function load(){data=await request('/dynamic/student/activities/'+id);if(!disposed)render();}
     function render(){
       panel.replaceChildren(message);message.textContent='';
-      panel.append(node('h3',data.title),node('p',`${data.purpose==='SCHOOL_EXAM'?'Prova':'Atividade formativa'} DYNAMIC · ${data.availability} · até ${data.policy.max_attempts} tentativa(s)`),node('p','A avaliação automática é uma sugestão. A nota escolar depende de confirmação e divulgação pelo professor.'));
+      panel.append(node('h3',data.title),node('p',`${data.purpose==='SCHOOL_EXAM'?'Prova':'Atividade formativa'} Avaliação personalizada · ${data.availability} · até ${data.policy.max_attempts} tentativa(s)`),node('p','A avaliação automática é uma sugestão. A nota escolar depende de confirmação e divulgação pelo professor.'));
       if(data.policy.feedback==='GUIDANCE')panel.append(node('p','Orientações formativas disponíveis após o envio.'));
       for(const q of data.questions){const c=node('article',undefined,'exam-item-card');c.append(node('h4',`Questão ${q.order} · ${q.max_points} pontos`),node('p',q.statement));panel.append(c);}
       const history=node('section');history.append(node('h3','Minhas tentativas'));panel.append(history);

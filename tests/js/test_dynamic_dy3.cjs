@@ -16,9 +16,9 @@ for(const review of [false,true])test(`shared Dynamic workspace renders score, r
  const run={audit_run_id:'audit_dynamic',transcription_id:'tr_demo',revision_number:1,acceptance_id:'accept_auto',status:'COMPLETED',stale:false,result:result(review)};
  const ui=await pilot({mode:'TEXT',automatic:true,auditRun:run,mockFetch:mock});await ui.click('Abrir');
  assert.equal(ui.root.dataset.view,'workspace');assert.doesNotMatch(text(ui.root),/Não foi possível carregar a solução/);
- assert.match(text(ui.root),/Modo: Correção dinâmica/);assert.match(text(ui.root),review?/1,5 \/ 10/:/10 \/ 10/);
- assert.match(text(ui.root),/Obter as raízes corretas/);assert.match(text(ui.root),/S=\{3,4\}/);assert.match(text(ui.root),/Verificado no escopo exato/);
- if(review)assert.match(text(ui.root),/Revisão necessária/);
+ assert.match(text(ui.root),/Correção — Avaliação personalizada/);assert.match(text(ui.root),review?/1,5 \/ 10/:/10 \/ 10/);
+ assert.match(text(ui.root),/Obter as raízes corretas/);assert.match(text(ui.root),/S=\{3,4\}/);assert.match(text(ui.root),/Checagem exata\./);
+ if(review)assert.match(text(ui.root),/Interpretação requer revisão\./);
  assert(ui.statements.some(s=>s.source.includes('2y²-14y+24')));
  for(const tab of ['Transcrição','Comparar','Original'])await ui.click(tab);
  assert.equal(walk(ui.root).find(e=>e.attributes['aria-label']==='Comandos do original')?.hidden,true);

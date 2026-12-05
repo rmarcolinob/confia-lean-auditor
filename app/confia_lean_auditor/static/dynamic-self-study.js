@@ -63,7 +63,7 @@
     for(const s of listing?.studies||[])host.append(button(s.statement,()=>perform(async()=>{data=await request('/'+s.study_id);selected=null;})));
     return;
    }
-   host.append(button('Voltar ao histórico',()=>perform(async()=>{pending();data=null;listing=await request('');selected=null;})),node('h2','Seu estudo — DYNAMIC'),sourceEditor(data.source));
+   host.append(button('Voltar ao histórico',()=>perform(async()=>{pending();data=null;listing=await request('');selected=null;})),node('h2','Seu estudo — Avaliação personalizada'),sourceEditor(data.source));
    host.append(button('Interpretar enunciado e preparar critérios',()=>perform(async()=>{pending();data=await request('/'+data.study_id+'/prepare',{});} )));
    const pack=data.packages.at(-1);
    if(pack){const box=node('section',null,'card');box.append(node('h3','Interpretação e critérios provisórios'),node('p',pack.interpretation||'Interpretação indisponível.'));

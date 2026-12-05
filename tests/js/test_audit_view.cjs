@@ -98,7 +98,7 @@ for (const mode of ['IMAGE_SCAN', 'DIGITAL_INK']) test(`teacher and ${mode} pilo
   assert.deepEqual(teacher.reports[0].data, ui.reports[0].data); // Same payload, workspace disclosures differ.
   const criteria = walk(ui.root).filter(n => n.className === 'audit-criterion');
   assert.equal(criteria.length, 4);
-  assert.match(text(ui.root), /Sugestão ConfIA.*Não determinada/);
+  assert.match(text(ui.root), /Sugestão ConfIA.*Pontuação não determinada/);
   const controls = walk(ui.root).filter(n => n.tag === 'input');
   assert.equal(controls.length, 2); controls.find(n => n.name === 'final').value = '8';
   await ui.click('Finalizar correção');

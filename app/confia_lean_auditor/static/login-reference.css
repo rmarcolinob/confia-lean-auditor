@@ -206,3 +206,62 @@ body[data-entry-style="teacher"] :is(.home-action,.login-shortcut):focus-visible
 @media (prefers-reduced-motion: reduce) {
   body[data-entry-style="teacher"] :is(.home-action,.login-shortcut) { transition: none; }
 }
+
+
+/* IDENTIDADE TIPOGRÁFICA DA ENTRADA — ConfIA */
+body[data-entry-style="teacher"] {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+body[data-entry-style="teacher"] :is(
+  button, input, textarea, select
+) {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body[data-entry-style="teacher"] :is(
+  .home-brand strong,
+  .home-hero h1,
+  .platform-session-note strong,
+  .platform-panel h2,
+  .home-action strong,
+  #login-title
+) {
+  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+}
+
+body[data-entry-style="teacher"] .home-brand strong {
+  color: #10285B;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+body[data-entry-style="teacher"] .home-brand strong .home-brand-accent {
+  display: inline;
+  color: #0875DF;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  max-width: none;
+  border: 0;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+
+body[data-entry-style="teacher"] .home-hero h1 {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+body[data-entry-style="teacher"] :is(
+  .platform-session-note strong,
+  .platform-panel h2,
+  .home-action strong,
+  #login-title
+) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}

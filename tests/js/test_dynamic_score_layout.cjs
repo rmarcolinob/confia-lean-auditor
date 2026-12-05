@@ -115,6 +115,20 @@ test('DYNAMIC com reconciliação sem nota não transforma 10 da primeira análi
   assert.equal(rows.length,2);
   assert.match(rows[1].children[0].children[1].textContent,/provisório/);
   assert.equal(matching(host,'dynamic-audit-details')[0].open,false);
+  assert.equal(matching(host,'review-outcome')[0].dataset.correctionStatus,'INCOMPLETE');
+});
+
+test('DYNAMIC distingue falha operacional de erro matemático e nunca conclui sem nota',()=>{
+  const root=setup(),{data,options}=sample(null),host=new Element('div');
+  options.reconciliation.technical_uncertainty=true;
+  options.reconciliation.criteria[0].technical_uncertainty=true;
+  root.ConfiaWorkspaceReport.render(data,host,options);
+  assert.equal(matching(host,'review-outcome')[0].dataset.correctionStatus,'INCOMPLETE');
+  assert.match(walk(host).map(x=>x.textContent).join(' '),/Correção não concluída por falha operacional.*não indica erro matemático/);
+  const completed=sample(),other=new Element('div');
+  root.ConfiaWorkspaceReport.render(completed.data,other,completed.options);
+  assert.equal(matching(other,'review-outcome')[0].dataset.correctionStatus,'COMPLETED');
+  assert.equal(matching(other,'review-score')[0].textContent,'10 / 10');
 });
 
 test('DYNAMIC sem Reconciliation mostra pendência e preserva controles, sem inventar consenso',()=>{

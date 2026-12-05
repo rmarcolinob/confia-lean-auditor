@@ -214,7 +214,10 @@
         status.textContent='Corrigindo com o motor existente…';
         auditKey ||= root.crypto.randomUUID();
         const run=await request(`/tme/cases/${c.case_id}/audits`,{execution_key:auditKey,transcription_id:h.transcription.transcription_id,revision_number:latest.revision_number,acceptance_id:acceptance.acceptance_id});
-        if(run.status==='FAILED')auditKey=null;
+        // Only a received incomplete result permits a new execution on the next
+        // explicit click. A lost HTTP response retains its idempotency key.
+        const scoped=run.result?.assessment?.items?.find(i=>i.item_id===itemSelect?.value);
+        if(run.status==='FAILED'||(scoped?scoped.status!=='decided':run.result?.score==null))auditKey=null;
         if(disposed)return;await showRun(c,run);if(run.status==='COMPLETED'&&run.result)openAfter=c.case_id;status.textContent=openAfter?'Abrindo a análise completa…':run.status==='COMPLETED'?'Correção disponível abaixo. Confira evidências e pendências.':'Auditoria não concluída; solução preservada.';
       }catch(error){if(!disposed){status.textContent=error.message;if(attempt)result.replaceChildren(savedLink(attempt));}}
       finally{busy=false;if(!disposed){setBusy(false);controls.forEach(el=>el.disabled=false);update();if(openAfter)onOpen(openAfter);}}

@@ -441,3 +441,50 @@ body[data-view="workspace"] #app[data-layout="dashboard"] .tme-criteria:focus-vi
 body[data-view="workspace"] #app[data-view="workspace"][data-layout="dashboard"] .analysis-column.analysis-with-decision > .decision-bar {
   align-self: start;
 }
+
+
+/* CONFIA_RETRY_RIGHT_COLUMN_V1: near the decision, never at the far page bottom.
+   This footer lives inside the right decision card, independent of left-panel height.
+   Existing typography and grading controls are unchanged. */
+body[data-view="workspace"] #app[data-layout="dashboard"]
+  .decision-bar > .decision-retry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #D1DEEF;
+}
+body[data-view="workspace"] #app[data-layout="dashboard"]
+  .decision-retry-actions > button {
+  max-width: 100%;
+  min-height: 40px;
+}
+@media (max-width: 767px) {
+  body[data-view="workspace"] #app[data-layout="dashboard"]
+    .decision-retry-actions > button {
+    width: 100%;
+  }
+}
+
+/* CONFIA_DOCUMENT_SCROLL_V1
+   Uma única área de documentos por coluna, para SPECIALIZED e DYNAMIC.
+   Mantém a geometria e os títulos; limita somente a altura dos conteúdos.
+*/
+body[data-view="workspace"] #app[data-layout="dashboard"] .problem-content {
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 12px;
+}
+body[data-view="workspace"] #app[data-layout="dashboard"] .solution-views,
+body[data-view="workspace"] #app[data-layout="dashboard"] .solution-panel[data-tab="original"] .solution-views {
+  min-height: 0;
+  max-height: clamp(220px, 34dvh, 320px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 12px;
+}

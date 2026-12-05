@@ -42,6 +42,12 @@
   let current = { profile: "student", view: "home" };
   let navigating = false;
 
+  function approvedTeacherHome() {
+    if (!authMode || demoRoles || authenticatedProfile !== "teacher") return false;
+    location.replace("/tme?view=home");
+    return true;
+  }
+
   function visible(id, show) { document.querySelector(`#${id}`).hidden = !show; }
   function refreshStudent() {
     const student = current.profile === "student";
@@ -105,6 +111,7 @@
       document.querySelector("#manuscript-message").focus();
       return false;
     }
+    if (approvedTeacherHome()) return true;
     current = {profile: "platform", view: "home"};
     for (const profile of Object.values(profiles)) visible(profile.area, false);
     refreshStudent();
@@ -157,6 +164,7 @@
       document.querySelector("#manuscript-message").focus();
       return false;
     }
+    if (profile === "teacher" && view === "home" && approvedTeacherHome()) return true;
     render(profile, view, focus);
     const hash = `#${profile}/${view}`;
     if (location.hash !== hash) history[historyMode === "replace" ? "replaceState" : "pushState"](null, "", hash);
@@ -173,6 +181,7 @@
         if (demoRoles) demoSwitch(profile, "home");
         return;
       }
+      if (profile === "teacher" && authMode && !demoRoles) return navigate(profile, "home");
       render(profile, "home", true);
       history.pushState(null, "", `#${profile}/home`);
     },
@@ -216,6 +225,9 @@
         STUDENT: "student", TEACHER: "teacher", SCHOOL_MANAGER: "management", NETWORK_MANAGER: "management",
       }[authenticatedUser.role];
       if (!authenticatedProfile) { location.replace("/"); return; }
+      // Keep the old shell hidden while returning a teacher to the approved home.
+      // Explicit internal teacher routes and the local multi-role demo stay intact.
+      if (["", "#", "#platform/home", "#teacher/home"].includes(location.hash) && approvedTeacherHome()) return;
       window.ConfIAAuthProfile = authenticatedProfile;
       window.ConfIAAuthUser = authenticatedUser;
       if (authenticatedProfile !== "management" && typeof initializeProblemCatalog === "function") {

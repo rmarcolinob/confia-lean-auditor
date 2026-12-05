@@ -17,7 +17,7 @@
 
     async function newCorrection(options={}) {
       const ticket = ++generation;
-      const box = Views.Page(options.assessmentId?"DYNAMIC · Enviar resoluções":"Nova correção", "Selecione a atividade e envie as páginas das resoluções.");
+      const box = Views.Page(options.assessmentId?"Avaliação personalizada · Enviar resoluções":"Nova correção", "Selecione a atividade e envie as páginas das resoluções.");
       const content = n("div"); content.append(Views.Loading()); box.append(content); show(box);
       if(options.assessmentId){const back=n('a','Voltar à avaliação','tme-button secondary');back.href=`/tme?view=new&mode=dynamic&assessment_id=${encodeURIComponent(options.assessmentId)}&step=send`;box.heading.append(back);}
       let assessments;
@@ -190,13 +190,13 @@
         const question=attemptId?await api(`/tme/question-attempts/${attemptId}`):null;
         if(ticket!==generation)return;
         if(question&&question.question_attempt.exam_submission_id!==examId)throw new Error("Questão fora desta prova.");
-        const box=Views.Page(Workspace.displayExamName(detail.participant.external_code),`${detail.assessment.assessment.correction_mode==='DYNAMIC'?'DYNAMIC · ':''}${detail.assessment.assessment.title}`);
+        const box=Views.Page(Workspace.displayExamName(detail.participant.external_code),`${detail.assessment.assessment.correction_mode==='DYNAMIC'?'Avaliação personalizada · ':''}${detail.assessment.assessment.title}`);
         const intro=message(`${detail.submission.source==="TEXT"?"Originais textuais preservados":`${detail.submission.page_count} páginas preservadas`} · ${detail.question_attempts.length} questões esperadas`);
         const originals=row();
         for(const asset of detail.submission.original_documents){const link=n("a",`Original ${originals.children.length+1}`,"tme-button secondary");link.href=assetURL(examId,asset.asset_id);link.target="_blank";link.rel="noopener";originals.append(link);}
         box.append(intro,originals,row(btn("Resumo da correção",()=>summary(examId),"secondary")));
         if(detail.assessment.assessment.correction_mode==='DYNAMIC'){
-          const back=n('a','Voltar às correções DYNAMIC','tme-button secondary');back.href=`/tme?view=new&mode=dynamic&assessment_id=${encodeURIComponent(detail.assessment.assessment.assessment_id)}&step=results`;box.heading.append(back);
+          const back=n('a','Voltar às avaliações personalizadas','tme-button secondary');back.href=`/tme?view=new&mode=dynamic&assessment_id=${encodeURIComponent(detail.assessment.assessment.assessment_id)}&step=results`;box.heading.append(back);
         }
         if(question)return await openQuestion(question.question_attempt,detail,question);
         const grid=n("div",undefined,"scan-grid");detail.submission.pages.forEach(page=>grid.append(pageCard(examId,page)));box.append(grid);

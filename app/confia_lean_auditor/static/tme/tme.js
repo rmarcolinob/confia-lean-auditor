@@ -248,7 +248,7 @@
       return newSingleCase();
     }
     if(params.mode==="dynamic") {
-      const page=Views.Page("Corrigir com DYNAMIC","Insira um problema, aprove a rubrica e corrija a resolução que você já possui.");
+      const page=Views.Page("Avaliação personalizada","Insira um problema, aprove a rubrica e corrija a resolução que você já possui.");
       page.heading.append(btn("Voltar às opções",()=>navigate("new"),"tme-button secondary"));
       const host=node("div");host.id="confia-preparation";host.style.display=params.problem_id?"":"none";page.append(host);if(params.problem_id)page.heading.append(btn("Trocar questão",()=>navigate("new",{mode:"dynamic"}),"tme-button secondary"));show(page);
       if(params.assessment_id && window.ConfIADynamicAssessment){
@@ -268,13 +268,13 @@
         for(const text of ["Selecione uma questão ou cadastre o enunciado.","Confira os critérios e aprove a rubrica.","Anexe a resposta ou use a solução já digital.","Confira e confirme o texto antes de corrigir."])list.append(node("li",text));
         guide.append(list);
         const observation=sideCard("Observações","unknown");
-        observation.append(node("p","O fluxo DYNAMIC corrige questões inéditas com uma rubrica revisada e aprovada pelo professor."),node("p","Ao anexar uma foto ou PDF, transcreva e confirme a solução. Neste percurso, a leitura manuscrita não é automática."));
+        observation.append(node("p","A avaliação personalizada corrige questões inéditas com uma rubrica revisada e aprovada pelo professor."),node("p","Ao anexar uma foto ou PDF, transcreva e confirme a solução. Neste percurso, a leitura manuscrita não é automática."));
         sidebar.append(guide,observation);page.append(sidebar);
 
         // CONFIA_MINHAS_QUESTOES
         const panel = node("section",undefined,"tme-panel");
         const select = node("select");
-        select.setAttribute("aria-label","Minhas questões DYNAMIC");
+        select.setAttribute("aria-label","Minhas questões personalizadas");
 
         const placeholder = node("option","Selecione uma questão cadastrada");
         placeholder.value = "";
@@ -334,11 +334,12 @@
     const page=Views.Page("Nova correção","Escolha como começar. A preparação e a correção fazem parte do mesmo ConfIA.");
     const choices=node("div",undefined,"confia-creation-choices");
     for(const [mode,title,description] of [
-      ["specialized","Corrigir com SPECIALIZED","Selecione um problema preparado e insira a resolução do aluno."],
-      ["dynamic","Corrigir com DYNAMIC","Insira um problema novo, aprove a rubrica e corrija diretamente."]]) {
+      ["specialized","Avaliação estruturada","Selecione um problema preparado e insira a resolução do aluno."],
+      ["dynamic","Avaliação personalizada","Insira um problema novo, aprove a rubrica e corrija diretamente."]]) {
       const choice=btn("",()=>navigate("new",{mode}),"tme-panel confia-creation-choice");
       choice.setAttribute("aria-label",title);
-      choice.append(node("span",mode.toUpperCase(),"quiet-label"),node("h2",title),node("p",description),node("span","Continuar →","confia-choice-action"));choices.append(choice);
+      const eyebrow = mode === "specialized" ? "QUESTÕES PREPARADAS" : "QUESTÕES PERSONALIZADAS";
+      choice.append(node("span",eyebrow,"quiet-label"),node("h2",title),node("p",description),node("span","Continuar →","confia-choice-action"));choices.append(choice);
     }
     page.append(choices);show(page);
   }
@@ -351,7 +352,7 @@
   }
   async function newSingleCase() {
     state.view = "new"; const generation=++state.generation;
-    const box = Views.Page("Corrigir com SPECIALIZED","Questões preparadas · catálogo e competições");
+    const box = Views.Page("Avaliação estruturada","Questões preparadas · catálogo e competições");
     box.classList.add("specialized-preparation","teacher-preparation");
     box.heading.prepend(window.ConfiaTmeHome.icon("document"));
     const skeleton=Views.Loading();box.append(skeleton);show(box);
@@ -391,7 +392,7 @@
     const info=sideCard("Informações da questão","chart"),metadata=node("div",undefined,"preparation-question-tags");
     info.append(field("Problema preparado",select),metadata);
     const observation=sideCard("Observações","unknown");
-    observation.append(node("p","O fluxo SPECIALIZED corrige questões preparadas do catálogo, com enunciado e itens específicos."),node("p","Ao anexar uma foto ou PDF, transcreva e confirme a solução. Neste percurso, a leitura manuscrita não é automática."));
+    observation.append(node("p","A avaliação estruturada corrige questões preparadas do catálogo, com enunciado e itens específicos."),node("p","Ao anexar uma foto ou PDF, transcreva e confirme a solução. Neste percurso, a leitura manuscrita não é automática."));
     sidebar.append(guide,info,observation);
     const empty=node("section",undefined,"preparation-empty");empty.append(node("h2","Escolha uma questão"),node("p","Use o campo Problema preparado para visualizar o enunciado e enviar a solução do aluno."));
     const statement=node("div",undefined,"tme-problem-preview"),intake=node("div",undefined,"preparation-intake");statement.hidden=true;box.append(sidebar,empty,statement,intake);
@@ -932,8 +933,17 @@
     let primary;
     if (!latest && (!c.exam_submission_id || pages.length)) primary = btn(saved.feedback?.state === "FAILED" ? "Tentar novamente" : "Reconhecer", recognize);
     else if(c.exam_submission_id && latest) primary=btn(run?.status==="FAILED"?"Tentar novamente":saved.examReview.reanalysis_required?"Reanalisar questão":run?"Executar nova análise":"Analisar com ConfIA",audit);
-    else if (!c.exam_submission_id && (!run || run.stale || run.status === "FAILED" || incomplete(c, run))) primary = btn(incomplete(c, run) ? "Tentar novamente" : "Analisar com ConfIA", audit);
+    else if (!c.exam_submission_id && (!run || run.stale || run.status === "FAILED" || incomplete(c, run))) primary = btn(run?.status === "FAILED" || incomplete(c, run) ? "Tentar novamente" : "Analisar com ConfIA", audit);
     if (primary) { primary.disabled = state.busy || directPending || Boolean(saved.editing) || Boolean(saved.examReview?.exam_finalized) || Boolean(latest && reading?.required && reading.status!=='CONFIRMED'); actionbar.appendChild(primary); }
+    // CONFIA_RETRY_RIGHT_COLUMN_V1: move, do not duplicate, the existing retry action.
+    // Shared dashboard for both SPECIALIZED and DYNAMIC, including provider failures.
+    if (saved.dashboard && !c.exam_submission_id &&
+        primary?.textContent === "Tentar novamente") {
+      const retrySlot = node("div", undefined, "decision-retry-actions");
+      retrySlot.setAttribute("aria-label", "Repetir análise matemática");
+      retrySlot.appendChild(primary);
+      decisionBox.appendChild(retrySlot);
+    }
     if (saved.processing === "recognition") actionbar.appendChild(loading("Reconhecendo…"));
     const heading = context(c, saved.decision || saved.examReview?.current_human_decision ? 3 : run ? 2 : latest ? 1 : 0); heading.appendChild(openDrawer);
     if(c.exam_submission_id){
@@ -1042,7 +1052,7 @@
     try {
       const accepted = await ensureAcceptance(c, history, latest);
       const request={transcription_id:history.transcription.transcription_id,revision_number:latest.revision_number,acceptance_id:accepted.acceptance_id};
-      if(c.exam_submission_id || !c.dynamic_context){
+      {
         const version=`${history.transcription.transcription_id}:${latest.revision_number}`;
         if(saved.auditRequestVersion!==version){delete saved.auditRequestKey;saved.auditRequestVersion=version;}
         saved.auditRequestKey ||= window.crypto.randomUUID();request.execution_key=saved.auditRequestKey;
@@ -1053,7 +1063,7 @@
         try{await window.ConfIADynamicCorrection.complete({caseId:c.case_id,run,api,post});}
         catch(error){pipelineError="Grader preservado. A revisão ou reconciliação não pôde ser concluída; retome no relatório. Nenhuma nota final foi confirmada.";}
       }
-      if(c.exam_submission_id || !c.dynamic_context) delete saved.auditRequestKey;
+      delete saved.auditRequestKey;
       if(c.exam_submission_id || c.dynamic_context) saved.loaded=false;
       saved.audits = [run, ...(saved.audits || []).filter(r => r.audit_run_id !== run.audit_run_id)]; state.message = run.stale ? "A leitura mudou durante a análise. O resultado foi preservado no histórico; reanalise a versão atual." : run.status === "COMPLETED" ? (incomplete(c, run) ? incompleteMessage : "Análise concluída.") : reanalysis ? "Não foi possível concluir a reanálise." : "Não foi possível concluir a análise matemática.";
       if(pipelineError)state.message=pipelineError;

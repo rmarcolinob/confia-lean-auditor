@@ -19,8 +19,8 @@ test('Home requests one aggregate without fetching case lists or artifacts',asyn
   assert.deepEqual(ui.calls.map(c=>c.url).sort(),['/auth/me','/tme/home-summary?period=today']);
   assert.equal(walk(ui.root).filter(n=>n.tag==='table'||n.tag==='img'||n.tag==='textarea').length,0);
   assert.doesNotMatch(text(ui.root),/AuditRun|RecognitionRun|Lean|hash|JSON/);
-  assert.match(text(ui.root),/Corrigir com SPECIALIZED/);
-  assert.match(text(ui.root),/Corrigir com DYNAMIC/);
+  assert.match(text(ui.root),/Avaliação estruturada/);
+  assert.match(text(ui.root),/Avaliação personalizada/);
   assert.equal(walk(ui.root).filter(n=>n.className==='home-engine home-engine-specialized').length,1);
   assert.equal(walk(ui.root).filter(n=>n.className==='home-engine home-engine-dynamic').length,1);
   assert.equal(find(ui,'home-primary').disabled,false);
@@ -81,7 +81,7 @@ test('aggregate error has safe text, retry and usable quick actions',async()=>{
   await ui.click('Tentar novamente'); await flush();
   assert.equal(ui.calls.filter(c=>c.url.startsWith('/tme/home-summary')).length,2);
   assert.ok(button(ui,'Correções e revisões')); assert.equal(ui.calls.filter(c=>/audits|transcriptions|submission/.test(c.url)).length,0);
-  await button(ui,'Corrigir com DYNAMIC').click(); assert.equal(ui.root.dataset.view,'new');
+  await button(ui,'Avaliação personalizada').click(); assert.equal(ui.root.dataset.view,'new');
   assert.match(ui.window.history.url,/mode=dynamic/);
 });
 
@@ -89,7 +89,7 @@ test('quick actions and bottom navigation preserve existing flows',async()=>{
   const ui=await pilot({startHome:true});
   const bottom=ui.shell['home-bottom-nav'];
   assert.deepEqual(bottom.children.map(n=>n.dataset.view),['home','cases','new','results']);
-  for(const [label,view] of [['Corrigir com SPECIALIZED','new'],['Correções e revisões','cases'],['Resultados e devolutivas','results']]) {
+  for(const [label,view] of [['Avaliação estruturada','new'],['Correções e revisões','cases'],['Resultados e devolutivas','results']]) {
     await button(ui,label).click(); await flush(); assert.equal(ui.root.dataset.view,view);
     await bottom.children[0].click(); await flush(); assert.equal(ui.root.dataset.view,'home');
   }

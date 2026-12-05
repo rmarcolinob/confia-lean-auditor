@@ -48,7 +48,7 @@ for(const n of [1,2,3,4,5]){
    assert.equal(request.original.media_type,'image/png');
    assert.equal(Buffer.from(request.original.content_base64,'base64').toString(),'original-mock-'+n);
    assert.equal(ui.calls.filter(row=>row.url.endsWith('/recognize')&&row.options.method==='POST').length,0);
-   assert.match(text(ui.root),/não há reconhecimento automático|nenhuma leitura automática|não há reconhecimento manuscrito automático/i);
+   assert.match(text(ui.root),/não há reconhecimento automático|nenhuma leitura automática|não há reconhecimento manuscrito automático|sem reconhecimento automático|leitura manuscrita não é automática/i);
  });
 }
 

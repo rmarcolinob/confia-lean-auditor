@@ -59,6 +59,9 @@
         :"Pontuação total não determinada";
     const summary=n("section",null,"review-outcome");
     summary.setAttribute("aria-label","Resultado sugerido");
+    const complete=scoped?itemKnown:totalKnown;
+    const technical=(scoped?[scoped]:a.items).some(item=>item.status==="technical_error");
+    summary.dataset.correctionStatus=complete?"COMPLETED":"INCOMPLETE";
     summary.append(
       n("span",scoped?`Sugestão ConfIA · Item (${scoped.item_id})`:"Sugestão ConfIA","quiet-label"),
       n("p",shown,"review-score"),
@@ -69,6 +72,9 @@
     else if(pending)summary.append(n("p",
       "Há itens pendentes. Os pontos retidos não constituem nota final."));
     summary.append(n("p","A nota final é uma decisão do avaliador."));
+    if(!complete)summary.append(n("p",technical
+      ?"Correção não concluída por falha operacional. Isso não indica erro matemático do aluno. Os pontos confirmados não são nota final. Após resolver a falha e conferir a autorização LIVE, execute novamente sobre a solução preservada."
+      :"Correção não concluída: há julgamentos matemáticos pendentes. Os pontos confirmados não são nota final."));
     report.append(summary);
     for(const warning of data.input_warnings||[]) report.append(n("p",warning,"formal-warning"));
     const showDecision=(decision,container,top=false,displayed=null)=>{
@@ -184,6 +190,9 @@
     const summary=n("section",null,"review-outcome");
     summary.setAttribute("aria-label","Resultado sugerido");
     summary.dataset.scoreKnown=String(gradeKnown);
+    const complete=gradeKnown&&Boolean(reconciliation);
+    const technicalFailure=Boolean(reconciliation?.technical_uncertainty)||(data.decisions||[]).some(d=>d.semantic_trace?.error_type);
+    summary.dataset.correctionStatus=complete?"COMPLETED":"INCOMPLETE";
     const verdict=reconciliation
       ?gradeKnown
         ?"Pontuação determinada · conferência docente necessária"
@@ -199,6 +208,9 @@
     if((data.analysis?.provenance?.llm_used===true)||(data.decisions||[]).some(d=>d.semantic_trace))
       summary.append(n("p","Avaliação semântica pela rubrica · sem certificação formal.","quiet-label"));
     summary.append(n("p","A nota final é uma decisão do avaliador."));
+    if(!complete)summary.append(n("p",technicalFailure
+      ?"Correção não concluída por falha operacional. Isso não indica erro matemático do aluno. Nenhuma pontuação parcial constitui nota final; retome a etapa pendente após resolver a falha e conferir a autorização LIVE."
+      :"Correção não concluída: revisão independente, reconciliação ou julgamento matemático pendente. A primeira análise não constitui nota final."));
     report.append(summary);
 
     // Official rubric once, with direct sibling items (same as SPECIALIZED).
@@ -235,7 +247,8 @@
       const body=n("div",null,"tme-correction-stages dynamic-criterion-content");
       body.append(math("p",item.description||decision?.description||item.id,"criterion-description-text"));
       const state=decision?.semantic_trace?.decision;
-      const statusLabel=state==="met"?"✓ Critério atendido":
+      const statusLabel=decision?.semantic_trace?.error_type||rec?.technical_uncertainty?"⚠ Falha operacional — julgamento não concluído":
+        state==="met"?"✓ Critério atendido":
         state==="not_met"?"× Critério não atendido":
         state==="partial"?"◐ Crédito parcial autorizado":
         state==="review"?"? Evidência insuficiente — revisão necessária":
@@ -321,7 +334,10 @@
     const report = n("div", null, "workspace-report");
     const globalState = data.engine_mode==="DYNAMIC" ? ((reconciliation?reconciliation.review_required:data.review_required)?"Revisão necessária":"Análise concluída") : options.auditRun?.status === "FAILED" ? "Falha técnica" : data.rubric_assessment?.assessment_status === "partial" ? "Parcialmente decidida" : !finite(data.score) ? "Inconclusiva" : "Análise concluída";
     const summary = n("section", null, "review-outcome"); summary.setAttribute("aria-label", "Resultado sugerido");
+    summary.dataset.correctionStatus=finite(shownScore)?"COMPLETED":"INCOMPLETE";
     summary.append(n("span", "Sugestão ConfIA", "quiet-label"), n("p", finite(shownScore) ? `${number(shownScore)} / ${number(data.max_score)}` : "Pontuação não determinada", "review-score"), n("p", globalState, "review-verdict"));
+    if(!finite(shownScore))summary.append(n("p",
+      "Correção não concluída. Falha de provedor ou verificação técnica não indica erro matemático do aluno. Pontos parciais não constituem nota final; retome a análise após resolver a pendência e conferir a autorização LIVE."));
     const coverage = n("section", null, "coverage"); coverage.setAttribute("aria-label", "Cobertura da análise");
     coverage.append(n("h3", "Cobertura da análise"), n("p", `${decided.length}/${items.length} critérios decididos`, "coverage-headline"));
     const bar = n("div", null, "coverage-track"); bar.setAttribute("aria-hidden", "true");
@@ -522,7 +538,7 @@
       n("p",`Análise: ${data.audit_run_id}`),n("p",`Transcrição: versão ${data.revision_number} · ${data.transcription_version_id}`),
       n("p",`Motor: ${data.engine_mode} · ${data.engine_version}`),
       n("p",`Início: ${data.started_at?new Date(data.started_at).toLocaleString("pt-BR"):"não registrado"} · conclusão: ${data.completed_at?new Date(data.completed_at).toLocaleString("pt-BR"):"não registrada"}`),
-      n("p",data.engine_mode==='DYNAMIC'?"Avaliação dinâmica. Parecer semântico não constitui prova Lean; consulte as verificações efetivamente registradas.":data.engine_config?.use_lean===false?"Execução configurada com verificações determinísticas, sem Lean.":"Execução com verificações determinísticas e Lean quando aplicável."),
+      n("p",data.engine_mode==='DYNAMIC'?"Avaliação personalizada. Parecer semântico não constitui prova Lean; consulte as verificações efetivamente registradas.":data.engine_config?.use_lean===false?"Execução configurada com verificações determinísticas, sem Lean.":"Execução com verificações determinísticas e Lean quando aplicável."),
       n("pre",JSON.stringify(data,root.ConfIAReport.publicTechnicalValue,2)));
     if(simplified){audit.append(details);report.append(audit);}else report.append(details);host.replaceChildren(report);
   }

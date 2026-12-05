@@ -41,8 +41,8 @@
     const section=el('section',null,'home-engines');
     section.setAttribute('aria-label','Escolha o motor de correção');
     for(const [mode,label,caption,glyph] of [
-      ['specialized','Corrigir com SPECIALIZED','Questões preparadas · ITA, TME² e catálogo','cubes'],
-      ['dynamic','Corrigir com DYNAMIC','Questões inéditas · rubricas e correção','sparkles']
+      ['specialized','Avaliação estruturada','Questões preparadas · ITA, TME² e catálogo','cubes'],
+      ['dynamic','Avaliação personalizada','Questões inéditas · rubricas e correção','sparkles']
     ]) {
       const card=button(null,()=>navigate('new',{mode}),'home-engine home-engine-'+mode);
       card.dataset.mode=mode;

@@ -1,0 +1,290 @@
+/* CONFIA_TME_HEADER_UNIFIED_V1
+ * The APPROVED Teacher Home remains unchanged. For every other TME view,
+ * reproduce its top-bar geometry, typography, icon size and mobile navigation.
+ * Presentation only: no changes to routes, account, authentication or grading.
+ */
+body[data-tme-shell="modern"]:not([data-view="home"]) {
+  --confia-approved-header-gutter: max(56px, calc((100vw - 1320px) / 2));
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  min-height: 62px;
+  height: 72px;
+  margin: 0;
+  padding: 0 var(--confia-approved-header-gutter);
+  gap: 20px;
+  background: #fff;
+  border-bottom: 1px solid #DCE5F0;
+  position: relative;
+  z-index: 3;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-header > * {
+  position: relative;
+  z-index: 1;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand {
+  display: flex;
+  align-items: center;
+  gap: 27px;
+  min-width: 0;
+  color: #091A61;
+  text-decoration: none;
+  white-space: nowrap;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > strong {
+  font-family: "Manrope", system-ui, sans-serif;
+  color: #091A61;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 820;
+  letter-spacing: -2px;
+  white-space: nowrap;
+}
+/* Preserve the already-approved blue 'IA', rather than styling it as a subtitle. */
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > strong > .home-brand-accent {
+  display: inline;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  color: #0875DF;
+  font: inherit;
+  letter-spacing: inherit;
+  vertical-align: baseline;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > span {
+  display: block;
+  border-left: 2px solid #9BAAC7;
+  margin: 0;
+  padding: 7px 0 7px 25px;
+  min-height: 0;
+  color: #172755;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 450;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar {
+  position: relative;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: #E8F3FF;
+  color: #064BA8;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar > summary .home-icon {
+  width: 27px;
+  height: 27px;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar .home-session-menu {
+  position: absolute;
+  top: 54px;
+  right: 0;
+  z-index: 60;
+  width: min(318px, calc(100vw - 34px));
+  padding: 12px;
+  border: 1px solid #D6E1EE;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 36px rgb(8 37 87 / 14%);
+  text-align: left;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar .home-session-menu p {
+  margin: 0 0 8px;
+  padding: 4px 10px 12px;
+  color: #12265B;
+  font: 650 14px/1.3 "Inter", system-ui, sans-serif;
+  border-bottom: 1px solid #E6ECF5;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-session-menu nav { gap: 3px; }
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-session-menu :is(a,button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 43px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: #142657;
+  font: 500 14px/1.25 "Inter", system-ui, sans-serif;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-session-menu .home-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: #263F70;
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) .home-session-menu #logout[hidden] { display: none; }
+
+/* Same Início / Fila / Nova / Resultados header as the approved Home. */
+@media (min-width: 768px) {
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav {
+    display: flex;
+    position: absolute;
+    top: 13px;
+    left: auto;
+    right: calc(var(--confia-approved-header-gutter) + 60px);
+    bottom: auto;
+    z-index: 4;
+    width: max-content;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+    gap: 10px;
+    min-height: 46px;
+    padding: 8px 13px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: #142657;
+    font-family: "Inter", system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button .home-icon {
+    width: 24px;
+    height: 24px;
+    color: inherit;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"],
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"][aria-current="page"] {
+    min-width: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #142657;
+    box-shadow: none;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"] .home-icon {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button:hover:not(:disabled),
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar > summary:hover,
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-session-menu :is(a,button):hover {
+    background: #E8F3FF;
+    color: #0752AC;
+  }
+}
+body[data-tme-shell="modern"]:not([data-view="home"]) :is(.home-bottom-nav button,.home-avatar > summary,.home-session-menu a,.home-session-menu button):focus-visible {
+  outline: 3px solid #0751AE;
+  outline-offset: 3px;
+}
+@media (min-width: 1100px) and (max-width: 1450px) {
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav { gap: 5px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button { padding: 8px 10px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"] { min-width: 108px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > strong { font-size: 34px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > span { font-size: 15px; padding-left: 16px; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  body[data-tme-shell="modern"]:not([data-view="home"]) {
+    --confia-approved-header-gutter: 28px;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > span { display: none; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > strong { font-size: 37px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav {
+    right: 80px;
+    gap: 5px;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button { padding: 7px 8px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"] { min-width: 94px; }
+}
+@media (max-width: 767px) {
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-header {
+    min-height: 68px;
+    height: 68px;
+    padding: max(9px, env(safe-area-inset-top)) 18px 9px;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand { gap: 9px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > strong { font-size: 34px; letter-spacing: -1.5px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > span { font-size: 12px; padding: 5px 0 5px 10px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-avatar > summary { width: 44px; height: 44px; }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav {
+    display: grid;
+    position: fixed;
+    z-index: 60;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    height: calc(var(--confia-bottom-height) + env(safe-area-inset-bottom));
+    gap: 0;
+    margin: 0;
+    padding: 4px max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left));
+    border: 0;
+    border-top: 1px solid var(--confia-border);
+    border-radius: 20px 20px 0 0;
+    background: #fff;
+    box-shadow: 0 -4px 18px rgb(11 47 107 / 4%);
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 4px;
+    font-family: "Inter", system-ui, sans-serif;
+    font-size: 12px;
+    background: transparent !important;
+    color: #51688D;
+    box-shadow: none !important;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"],
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"][aria-current="page"] {
+    background: transparent !important;
+    color: #51688D;
+    box-shadow: none;
+  }
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-bottom-nav button[data-view="new"] .home-icon {
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    margin-top: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+  }
+}
+@media (max-width: 520px) {
+  body[data-tme-shell="modern"]:not([data-view="home"]) .home-brand > span { display: none; }
+}

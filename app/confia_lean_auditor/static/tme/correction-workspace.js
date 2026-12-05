@@ -29,7 +29,7 @@
     const header = n("header", null, "case-context"), siblings = c.exam_submission_id ? cases.filter(item=>item.exam_submission_id===c.exam_submission_id).sort((a,b)=>a.question_order-b.question_order) : relatedCases(c,cases), line = n("div",null,"case-title-line");
     const goBack = button("←",back,"workspace-back secondary"); goBack.setAttribute("aria-label",c.exam_submission_id?"Voltar às páginas e associações":"Voltar para fila"); goBack.disabled=busy; goBack.replaceChildren(root.ConfiaTmeHome.icon("back"));
     const pill = n("span",status(c),"status"); pill.dataset.kind = ["Finalizada","Confirmada"].includes(status(c))?"success":status(c)==="Inconclusiva"?"pending":"info";
-    line.append(goBack,n("h1",c.exam_submission_id?displayExamName(c.external_candidate_ref):c.dynamic_context?"Correção DYNAMIC":"Correção SPECIALIZED"),pill);
+    line.append(goBack,n("h1",c.exam_submission_id?displayExamName(c.external_candidate_ref):c.dynamic_context?"Correção — Avaliação personalizada":"Correção — Avaliação estruturada"),pill);
     if(c.data_origin==="synthetic_demo")line.append(n("small","CASO SINTÉTICO · transcrição importada"));
     if(c.demo_sample_groups?.length)line.append(n("small","AMOSTRA VISUAL · "+c.demo_sample_groups.join(", ")));
     const info = n("div",null,"case-information");
@@ -72,11 +72,13 @@
         const box=math.getBoundingClientRect(), start=box.top-top, end=box.bottom-top;
         if (start<limit && end>limit) limit=start>1?start:end;
       }
-      content.style.maxHeight=saved.statementOpen?"none":`${limit}px`;
+      content.style.maxHeight=saved.statementOpen
+        ? (saved.dashboard ? "clamp(220px, 34dvh, 320px)" : "none")
+        : `${limit}px`;
       content.dataset.clipped=String(!saved.statementOpen && full>limit+1);
     };
     const toggle=button("",()=>{section.revealContent?.();saved.statementOpen=!saved.statementOpen;update();});
-    const update=()=>{content.classList.toggle("expanded",Boolean(saved.statementOpen));toggle.textContent=saved.statementOpen?"Recolher enunciado":"Ver enunciado completo";toggle.setAttribute("aria-expanded",String(Boolean(saved.statementOpen)));section.updateStatementLayout();};
+    const update=()=>{content.classList.toggle("expanded",Boolean(saved.statementOpen));content.tabIndex=saved.dashboard?0:-1;content.setAttribute("role","region");content.setAttribute("aria-label","Enunciado da questão");toggle.textContent=saved.statementOpen?"Recolher enunciado":"Ver enunciado completo";toggle.setAttribute("aria-expanded",String(Boolean(saved.statementOpen)));section.updateStatementLayout();};
     toggle.setAttribute("aria-controls",content.id);update();const title=n("h2","Enunciado"); title.prepend(root.ConfiaTmeHome.icon("document"));heading.append(title,toggle);section.append(heading,content);return section;
   }
   function RetractablePanel({panel,header,body,saved,key,label,defaultCollapsed=false,onChange}) {

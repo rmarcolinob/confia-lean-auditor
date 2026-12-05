@@ -113,7 +113,7 @@
     }
     async function renderSimple(){
       const ticket=++generation;panel.replaceChildren();
-      const nav=n('nav',undefined,'dynamic-main-actions');nav.setAttribute('aria-label','DYNAMIC docente');
+      const nav=n('nav',undefined,'dynamic-main-actions');nav.setAttribute('aria-label','Avaliação personalizada docente');
       for(const [value,title,description] of [['register','Cadastrar avaliação','Enunciados, valores e rubricas aprovadas por você.'],['send','Enviar provas respondidas','Fotografias ou PDF, com conferência das respostas.'],['results','Consultar correções','Critérios, evidências e decisões docentes.']]){
         const b=button('',()=>choose(value,value==='register'?null:undefined));b.className='tme-panel dynamic-action';b.setAttribute('aria-label',title);b.setAttribute('aria-pressed',String(step===value));b.append(n('strong',title),n('span',description));nav.append(b);
       }

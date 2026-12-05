@@ -1,0 +1,96 @@
+
+/*
+ * ConfIA — refinamento tipográfico das telas internas.
+ * Sem redefinir dimensões ou disposição dos componentes.
+ */
+
+/* Corrige o logotipo em todas as telas do TME. */
+body[data-tme-shell="modern"] .home-header .home-brand > strong {
+  font-family: "Manrope", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: #10285B;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+body[data-tme-shell="modern"]
+.home-header .home-brand > strong > .home-brand-accent {
+  display: inline;
+  position: static;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  max-width: none;
+  color: #0875DF;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+
+/* Refinamento exclusivo da Avaliação personalizada. */
+body[data-view="new"] #app .dynamic-preparation {
+  font-family: "Inter", system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+body[data-view="new"] #app .dynamic-preparation h1 {
+  font-family: "Manrope", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+body[data-view="new"] #app .dynamic-preparation :is(h2, h3),
+body[data-view="new"] #app .dynamic-preparation .preparation-info-card h2 {
+  font-family: "Manrope", system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+body[data-view="new"] #app .dynamic-preparation
+:is(p, li, label, button, input, select, textarea, small) {
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+body[data-view="new"] #app .dynamic-preparation :is(label, button) {
+  font-weight: 600;
+}
+
+
+/* CONFIA_SPECIALIZED_TYPOGRAPHY_V1 */
+
+/* Somente a preparação da Avaliação estruturada. */
+body[data-view="new"] #app .specialized-preparation {
+  font-family: "Inter", system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+/* Título principal alinhado à Avaliação personalizada. */
+body[data-view="new"] #app .specialized-preparation h1 {
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: clamp(30px, 2.5vw, 38px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+/* Títulos dos cards e painéis laterais. */
+body[data-view="new"] #app .specialized-preparation
+:is(.preparation-empty h2, .preparation-info-card h2) {
+  font-family: "Manrope", system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+/* Textos e orientações. */
+body[data-view="new"] #app .specialized-preparation
+:is(p, li, label, button, select, input, textarea) {
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+body[data-view="new"] #app .specialized-preparation
+:is(label, button) {
+  font-weight: 600;
+}

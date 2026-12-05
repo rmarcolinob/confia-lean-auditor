@@ -335,7 +335,7 @@
     const list = get("student-exam-items");
     list.replaceChildren();
     if(exam.assessment.correction_mode==='DYNAMIC'){
-      setCopy('student-exam-progress','DYNAMIC · acompanhe as tentativas e a divulgação docente abaixo.');
+      setCopy('student-exam-progress','Avaliação personalizada · acompanhe as tentativas e a divulgação docente abaixo.');
       dynamicActivity=window.ConfIADynamicStudent.create(list,exam.assessment.assessment_id);
       return;
     }

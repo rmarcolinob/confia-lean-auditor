@@ -59,7 +59,7 @@ test('queue filters, context, progress and null score remain explicit', async ()
   const steps = walk(ui.root).find(n => n.className === 'steps');
   assert.deepEqual(steps.children.map(n => n.textContent), ['Entrada', 'Transcrição', 'Análise', 'Decisão']);
   assert.equal(steps.children[2].attributes['aria-current'], 'step');
-  assert.match(text(ui.root), /Sugestão ConfIA.*Não determinada/);
+  assert.match(text(ui.root), /Sugestão ConfIA.*Pontuação não determinada/);
   assert.match(text(ui.root), /Verificação formal não concluída/);
   const claims = walk(ui.root).find(n => n.className === 'solution-map'); assert.ok(claims);
 });
