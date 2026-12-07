@@ -1,5 +1,7 @@
 # ConfIA — Confiabilidade e Explicabilidade
 
+> **Referência local para a reunião de 10/12/2026:** neste worktree, use exclusivamente o [procedimento de referência docente](docs/demos/CONFIA_REFERENCE_10DEZ2026.md), iniciado por `./scripts/start_confia_reference.sh`. Ele preserva `professor.live` e os históricos de ambos os modos em `artifacts/teacher-direct-live-dec10`, com IA desligada por padrão. Veja o [relatório de estabilização](docs/audits/CONFIA_STABILIZATION_10DEZ2026.md). Não troque de branch/base seguindo a documentação geral histórica abaixo. O teste LIVE permanece incompleto.
+
 Plataforma experimental de correção matemática, resolução assistida e acompanhamento pedagógico. Backend Python/FastAPI, frontend HTML/CSS/JavaScript e verificações formais locais com Lean.
 
 | Frente | Situação em 26/11/2026 | Referência |

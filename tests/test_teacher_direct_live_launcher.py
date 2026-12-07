@@ -222,3 +222,364 @@ def test_dynamic_budget_rejects_concurrent_stage_authorizations(tmp_path):
     with pytest.raises(L["DemoBudgetError"], match="uma única fase"):
         L["LiveBudget"](tmp_path, authorize_extension=True,
                         authorize_dynamic_run=True)
+
+
+def preparation_request(schema="PreparationProposal"):
+    return FakeRequest(schema, model=L["MODEL_PREPARATION"])
+
+
+def provider_response(status="incomplete", reason=None, http_status=200, **extra):
+    response = FakeResponse(L["MODEL_PREPARATION"])
+    body = json.loads(response.content)
+    body.update(status=status, model="gpt-4.1-2025-04-14",
+                usage=dict(input_tokens=3558, output_tokens=0), **extra)
+    if reason is not None:
+        body["incomplete_details"] = dict(reason=reason)
+    response.content = json.dumps(body).encode()
+    response.status_code = http_status
+    response.headers = {"x-request-id": "req-synthetic", "authorization": "SECRET HEADER"}
+    return response
+
+
+def interrupted_gate(tmp_path, reason=None):
+    gate = L["LiveBudget"](tmp_path)
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: provider_response(reason=reason), None, preparation_request())
+    return gate
+
+
+def authorize(gate, **overrides):
+    state = L["read_ledger"](gate.ledger.read_bytes())
+    values = dict(expected_ledger_sha256=state["ledger_sha256"],
+                  expected_halt_sha256=state["halt_sha256"], acknowledge_unknown_reason=True)
+    values.update(overrides)
+    return gate.authorize_preparation_diagnostic(**values)
+
+
+@pytest.mark.parametrize("reason", [None, "max_output_tokens", "content_filter"])
+def test_incomplete_preserves_selected_metadata_without_guessing_zero_output(tmp_path, reason):
+    gate = interrupted_gate(tmp_path, reason)
+    rows = [json.loads(line) for line in gate.ledger.read_text().splitlines()]
+    response, halt = rows[-2:]
+    assert response["http_status"] == 200 and response["status"] == "incomplete"
+    assert response["output_tokens"] == 0 and response["input_tokens"] == 3558
+    assert response.get("incomplete_reason") == reason
+    assert response["schema_name"] == "PreparationProposal"
+    assert response["max_output_tokens"] == 10000 and response["model"] == "gpt-4.1"
+    assert response["returned_model"] == "gpt-4.1-2025-04-14"
+    assert response["response_id"] == "resp-synthetic" and response["request_id"] == "req-synthetic"
+    assert halt["failure_kind"] == "provider_incomplete"
+    assert L["LiveBudget"](tmp_path).halted
+
+
+@pytest.mark.parametrize("schema", ["PreparationProposal", "SuggestedRubric", "SemanticReview"])
+def test_records_actual_requested_schema_before_rejecting(tmp_path, schema):
+    gate = L["LiveBudget"](tmp_path)
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: provider_response(), None, preparation_request(schema))
+    assert json.loads(gate.ledger.read_text().splitlines()[-2])["schema_name"] == schema
+
+
+def test_http_and_transport_have_distinct_diagnostics(tmp_path):
+    gate = L["LiveBudget"](tmp_path / "http")
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: provider_response(status="failed", http_status=429,
+            error=dict(code="rate_limit_exceeded", type="rate_limit_error", message="PRIVATE STUDENT")),
+            None, preparation_request())
+    rows = [json.loads(line) for line in gate.ledger.read_text().splitlines()]
+    assert rows[-1]["failure_kind"] == "provider_http_error"
+    assert rows[-2]["provider_error_code"] == "rate_limit_exceeded"
+    assert rows[-2]["provider_error_type"] == "rate_limit_error"
+    other = L["LiveBudget"](tmp_path / "transport")
+    def failed(*_a, **_k):
+        raise TimeoutError("PRIVATE TOKEN AND STUDENT")
+    with pytest.raises(L["DemoBudgetError"]):
+        other.send(failed, None, preparation_request())
+    assert json.loads(other.ledger.read_text().splitlines()[-1])["failure_kind"] == "transport_error"
+    assert "PRIVATE" not in gate.ledger.read_text() + other.ledger.read_text()
+
+
+def test_allowlist_discards_free_text_malformed_metadata_and_partial_output(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    response = provider_response(id="PRIVATE ID WITH SPACES", error=dict(code="x"*1000,
+        type=["PRIVATE"], message="PRIVATE ERROR"), output=[dict(content=[dict(text="PRIVATE SOLUTION")])])
+    data = json.loads(response.content)
+    data.update(incomplete_details=dict(reason="PRIVATE REASON WITH SPACES"),
+                model="PRIVATE MODEL", usage=dict(input_tokens=True, output_tokens="PRIVATE", total_tokens=-1))
+    response.content = json.dumps(data).encode()
+    response.headers["x-request-id"] = "PRIVATE REQUEST ID"
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: response, None, preparation_request())
+    text = gate.ledger.read_text()
+    assert "PRIVATE" not in text and "SECRET" not in text and "Teste" not in text
+    recorded = json.loads(text.splitlines()[-2])
+    assert not {"response_id", "request_id", "returned_model", "incomplete_reason", "input_tokens", "output_tokens", "total_tokens", "provider_error_code", "provider_error_type"} & recorded.keys()
+
+
+def test_recovery_requires_explicit_acknowledgment_and_exact_snapshot(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    before = gate.ledger.read_bytes()
+    for options in (dict(acknowledge_unknown_reason=False), dict(expected_ledger_sha256="0"*64),
+                    dict(expected_halt_sha256="0"*64)):
+        with pytest.raises(L["DemoBudgetError"]): authorize(gate, **options)
+        assert gate.ledger.read_bytes() == before
+    calls = []
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: calls.append(1), None, preparation_request())
+    assert not calls and gate.ledger.read_bytes() == before
+
+
+def test_new_halt_and_other_writer_invalidate_stale_authorization(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    old = L["read_ledger"](gate.ledger.read_bytes())
+    writer = L["LiveBudget"](tmp_path)
+    writer.record(kind="halted", call=writer.calls, error_type="DemoBudgetError", failure_kind="transport_error")
+    changed = gate.ledger.read_bytes()
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.authorize_preparation_diagnostic(expected_ledger_sha256=old["ledger_sha256"],
+            expected_halt_sha256=old["halt_sha256"], acknowledge_unknown_reason=True)
+    assert gate.ledger.read_bytes() == changed
+
+
+def test_one_authorization_one_preparation_preserves_history_and_reservations(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    before = gate.ledger.read_bytes()
+    calls_before, reserve_before = gate.calls, gate.reserved
+    cap_before = gate.cap_usd, gate.max_calls
+    permit = authorize(gate)
+    assert gate.ledger.read_bytes().startswith(before)
+    assert (gate.calls, gate.reserved) == (calls_before, reserve_before)
+    assert gate.halted
+    calls = []
+    def success(*_a, **_k):
+        calls.append(1)
+        return provider_response(status="completed")
+    gate.send(success, None, preparation_request())
+    assert gate.calls == calls_before + 1 and gate.reserved == reserve_before + L["Decimal"]("0.28")
+    assert (gate.cap_usd, gate.max_calls) == cap_before
+    assert gate.ledger.read_bytes().startswith(before)
+    assert permit in gate.ledger.read_text()
+    for instance in (gate, L["LiveBudget"](tmp_path)):
+        with pytest.raises(L["DemoBudgetError"]): instance.send(success, None, preparation_request())
+    assert len(calls) == 1 and gate.halted
+
+
+def test_restart_never_activates_unused_diagnostic_authorization(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    authorize(gate)
+    before = gate.ledger.read_bytes()
+    restarted = L["LiveBudget"](tmp_path)
+    calls = []
+    with pytest.raises(L["DemoBudgetError"]):
+        restarted.send(lambda *_a, **_k: calls.append(1), None, preparation_request())
+    with pytest.raises(L["DemoBudgetError"]): authorize(restarted)
+    assert not calls and gate.ledger.read_bytes() == before
+
+
+@pytest.mark.parametrize("schema", ["SuggestedRubric", "SemanticReview", "dynamic_credit_decision"])
+def test_diagnostic_never_authorizes_followup_stages(tmp_path, schema):
+    gate = interrupted_gate(tmp_path)
+    authorize(gate)
+    request = (FakeRequest(schema, reasoning={"effort":"medium"}) if schema == "dynamic_credit_decision"
+               else preparation_request(schema))
+    calls = []
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: calls.append(1), None, request)
+    assert not calls and gate.calls == 1 and gate.halted
+    assert L["LiveBudget"](tmp_path).halted
+
+
+@pytest.mark.parametrize("when", ["before_authorization", "after_authorization"])
+def test_stop_prevents_recovery_and_remains_blocked(tmp_path, when):
+    gate = interrupted_gate(tmp_path)
+    before = gate.ledger.read_bytes()
+    if when == "after_authorization": authorize(gate)
+    (tmp_path / "STOP").touch()
+    calls = []
+    if when == "before_authorization":
+        with pytest.raises(L["DemoBudgetError"]): authorize(gate)
+        assert gate.ledger.read_bytes() == before
+    else:
+        with pytest.raises(L["DemoBudgetError"]):
+            gate.send(lambda *_a, **_k: calls.append(1), None, preparation_request())
+        assert json.loads(gate.ledger.read_text().splitlines()[-1])["failure_kind"] == "manual_stop"
+    assert not calls and gate.calls == 1
+
+
+def test_remaining_reserve_cannot_be_extended_by_recovery(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    for _ in range(35):
+        gate.send(lambda *_a, **_k: provider_response(status="completed"), None, preparation_request())
+    gate.record(kind="halted", call=gate.calls, error_type="DemoBudgetError", failure_kind="transport_error")
+    before = gate.ledger.read_bytes()
+    assert gate.reserved == L["Decimal"]("9.80")
+    with pytest.raises(L["DemoBudgetError"], match="Orçamento insuficiente"): authorize(gate)
+    assert gate.ledger.read_bytes() == before
+
+
+@pytest.mark.parametrize("reason", ["content_filter", "refusal"])
+def test_known_filter_or_refusal_is_not_retryable(tmp_path, reason):
+    gate = interrupted_gate(tmp_path, reason)
+    before = gate.ledger.read_bytes()
+    with pytest.raises(L["DemoBudgetError"]): authorize(gate)
+    assert gate.ledger.read_bytes() == before
+
+
+def test_new_failure_consumes_permit_and_records_new_interruption(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    old_halt = L["read_ledger"](gate.ledger.read_bytes())["halt_sha256"]
+    authorize(gate)
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: provider_response(reason="max_output_tokens"), None, preparation_request())
+    state = L["read_ledger"](gate.ledger.read_bytes())
+    assert state["calls"] == 2 and state["reserved"] == L["Decimal"]("0.56")
+    assert state["halt_sha256"] != old_halt
+    assert state["response"]["incomplete_reason"] == "max_output_tokens"
+    assert gate.halted and L["LiveBudget"](tmp_path).halted
+
+
+@pytest.mark.parametrize("broken", [b"{bad\n", b"", b'{"kind":"plan","cap_usd":"10.00"}'])
+def test_invalid_history_never_recovered_or_rewritten(tmp_path, broken):
+    (tmp_path / "provider-ledger.jsonl").write_bytes(broken)
+    with pytest.raises(L["DemoBudgetError"]): L["LiveBudget"](tmp_path)
+    assert (tmp_path / "provider-ledger.jsonl").read_bytes() == broken
+
+
+@pytest.mark.parametrize("raw_output", ["{not json", '{"not_a_proposal":true}'])
+def test_completed_invalid_content_is_rejected_by_existing_provider_and_recorded(tmp_path, monkeypatch, raw_output):
+    from types import SimpleNamespace
+    import openai
+    from confia_lean_auditor.dynamic.provider import OpenAIPreparationProvider, ProviderFailure
+    from confia_lean_auditor.dynamic.preparation_models import PreparationProposal
+    gate = interrupted_gate(tmp_path)
+    authorize(gate)
+    monkeypatch.setenv("CONFIA_DYNAMIC_LLM_ENABLED", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-not-a-real-key")
+    class Client:
+        def __init__(self, **_kw): self.responses = self
+        def __enter__(self): return self
+        def __exit__(self, *_a): pass
+        def create(self, **_kw):
+            gate.send(lambda *_a, **_k: provider_response(status="completed"), None, preparation_request())
+            return SimpleNamespace(status="completed", output_text=raw_output,
+                                   model="gpt-4.1-2025-04-14", id="resp-synthetic")
+    monkeypatch.setattr(openai, "OpenAI", Client)
+    with pytest.raises(ProviderFailure) as failure:
+        gate.observe_preparation(OpenAIPreparationProvider.generate, OpenAIPreparationProvider(),
+                                 "prepare", {"statement":"synthetic input"}, PreparationProposal)
+    assert failure.value.code == "PROVIDER_INVALID_OUTPUT"
+    state = L["read_ledger"](gate.ledger.read_bytes())
+    assert state["halt"]["failure_kind"] == "content_validation_error"
+    assert gate.halted and state["calls"] == 2
+    assert raw_output not in gate.ledger.read_text()
+
+
+def test_successful_schema_validation_keeps_diagnostic_blocked(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import openai
+    from confia_lean_auditor.dynamic.provider import OpenAIPreparationProvider
+    from confia_lean_auditor.dynamic.preparation_models import PreparationProposal
+    gate = interrupted_gate(tmp_path)
+    authorize(gate)
+    monkeypatch.setenv("CONFIA_DYNAMIC_LLM_ENABLED", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-not-a-real-key")
+    raw = json.dumps(dict(mathematical_domain="Álgebra", normalized_problem="Enunciado sintético",
+        data=[], assumptions=[], objects=[], target="Examinar dados", expects_unique_result=False,
+        candidate_reference_solutions=[], alternative_strategies=[], warnings=[], uncertainties=[]))
+    class Client:
+        def __init__(self, **_kw): self.responses = self
+        def __enter__(self): return self
+        def __exit__(self, *_a): pass
+        def create(self, **_kw):
+            gate.send(lambda *_a, **_k: provider_response(status="completed"), None, preparation_request())
+            return SimpleNamespace(status="completed", output_text=raw, model="gpt-4.1", id="resp-synthetic")
+    monkeypatch.setattr(openai, "OpenAI", Client)
+    result, _ = gate.observe_preparation(OpenAIPreparationProvider.generate, OpenAIPreparationProvider(),
+                                        "prepare", {"statement":"synthetic input"}, PreparationProposal)
+    assert isinstance(result, PreparationProposal)
+    state = L["read_ledger"](gate.ledger.read_bytes())
+    assert state["records"][-1]["kind"] == "diagnostic_validated"
+    assert state["halted"] and gate.halted and L["LiveBudget"](tmp_path).halted
+    assert not any(e["kind"] in {"budget_extension", "dynamic_budget_extension"} for e in state["records"])
+    assert raw not in gate.ledger.read_text()
+
+
+def test_incomplete_even_with_valid_partial_json_is_not_returned(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    response = provider_response(output=[dict(content=[dict(type="output_text", text='{"criteria":[]}')])])
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: response, None, preparation_request("SuggestedRubric"))
+    assert gate.halted and '"criteria"' not in gate.ledger.read_text()
+
+
+def test_ledger_change_after_authorization_blocks_before_transport(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    authorize(gate)
+    another = L["LiveBudget"](tmp_path)
+    another.record(kind="halted", call=another.calls, failure_kind="manual_stop", error_type="DemoBudgetError")
+    before = gate.ledger.read_bytes()
+    calls = []
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: calls.append(1), None, preparation_request())
+    assert not calls and gate.ledger.read_bytes() == before
+
+
+def test_legacy_unknown_incident_can_be_explicitly_diagnosed_without_rewriting(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    gate.record(kind="reserved", call=1, group="preparation", model="gpt-4.1", reserved_usd="0.28")
+    gate.record(kind="response", call=1, http_status=200, status="incomplete", output_tokens=0)
+    gate.record(kind="halted", call=1, error_type="DemoBudgetError")
+    before = gate.ledger.read_bytes()
+    gate = L["LiveBudget"](tmp_path)
+    authorize(gate)
+    authorization = json.loads(gate.ledger.read_text().splitlines()[-1])
+    assert authorization["unknown_reason"] is True and authorization["acknowledged_unknown_reason"] is True
+    assert gate.calls == 1 and gate.reserved == L["Decimal"]("0.28")
+    assert gate.ledger.read_bytes().startswith(before)
+    assert "incomplete_reason" not in gate.ledger.read_text()
+
+
+@pytest.mark.parametrize("args", [
+    ["--authorize-preparation-diagnostic"],
+    ["--serve", "--authorize-preparation-diagnostic"],
+    ["--expected-ledger-sha256", "a"*64],
+    ["--acknowledge-unknown-reason"],
+    ["--serve", "--authorize-preparation-diagnostic", "--authorize-dynamic-run",
+     "--expected-ledger-sha256", "a"*64, "--expected-halt-sha256", "b"*64],
+])
+def test_cli_invalid_recovery_flags_fail_before_configuration(monkeypatch, args):
+    import sys
+    monkeypatch.setattr(sys, "argv", ["launcher", *args])
+    def forbidden(): pytest.fail("Must not configure environment or read credentials")
+    monkeypatch.setitem(L["main"].__globals__, "configure", forbidden)
+    with pytest.raises(SystemExit) as error: L["main"]()
+    assert error.value.code == 2
+
+
+def test_incomplete_response_before_halt_write_still_blocks_restart(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    gate.record(kind="reserved", call=1, reserved_usd="0.28", group="preparation", model="gpt-4.1")
+    gate.record(kind="response", call=1, http_status=200, status="incomplete", output_tokens=0)
+    original = gate.ledger.read_bytes()
+    restarted = L["LiveBudget"](tmp_path)
+    assert restarted.halted
+    with pytest.raises(L["DemoBudgetError"]):
+        restarted.send(lambda *_a, **_k: pytest.fail("No transport"), None, preparation_request())
+    assert gate.ledger.read_bytes() == original
+
+
+def test_dangling_stop_is_not_ignored(tmp_path):
+    gate = interrupted_gate(tmp_path)
+    (tmp_path / "STOP").symlink_to(tmp_path / "missing-stop-target")
+    original = gate.ledger.read_bytes()
+    with pytest.raises(L["DemoBudgetError"], match="STOP"): authorize(gate)
+    assert gate.ledger.read_bytes() == original
+
+
+def test_http200_provider_failure_is_not_content_validation_failure(tmp_path):
+    gate = L["LiveBudget"](tmp_path)
+    with pytest.raises(L["DemoBudgetError"]):
+        gate.send(lambda *_a, **_k: provider_response(status="failed", error=dict(code="server_error")),
+                  None, preparation_request())
+    row = json.loads(gate.ledger.read_text().splitlines()[-1])
+    assert row["failure_kind"] == "provider_response_error"
