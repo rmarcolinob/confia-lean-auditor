@@ -1,0 +1,9 @@
+A maior pontuação é 54, obtida pela lista (3, 3, 3, 2).
+
+Para justificar, observamos que não é vantajoso usar o número 1, pois podemos juntá-lo a outro termo e aumentar o produto. Também não é vantajoso usar um número n ≥ 5, pois substituí-lo por 3 e n − 3 mantém a soma e aumenta o produto, já que 3(n − 3) > n.
+
+Se aparecerem três termos iguais a 2, podemos substituí-los por dois termos iguais a 3, mantendo a soma 6 e aumentando o produto de 8 para 9. Um termo 4 pode ser substituído por 2 e 2 sem alterar o produto.
+
+Assim, basta considerar termos iguais a 2 ou 3, com no máximo dois termos iguais a 2. Para a soma 11, a única possibilidade é 3 + 3 + 3 + 2 = 11.
+
+Logo, a pontuação máxima é 3 × 3 × 3 × 2 = 54.

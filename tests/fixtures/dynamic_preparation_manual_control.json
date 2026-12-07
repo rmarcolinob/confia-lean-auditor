@@ -1,0 +1,186 @@
+{
+  "origin": "MANUALLY_AUTHORED_TEST_CONTROL; not a model response, not a replacement of call 116.",
+  "proposal": {
+    "mathematical_domain": "Equação polinomial em R",
+    "normalized_problem": "Resolva 3(x − 2) = 15 no conjunto dos números reais.\nJustifique as transformações utilizadas e verifique sua resposta\npor substituição na equação original.",
+    "data": [
+      "3*(x-2)=15"
+    ],
+    "assumptions": [],
+    "objects": [
+      {
+        "name": "x",
+        "domain": "R",
+        "constraints": []
+      }
+    ],
+    "target": "Resolver e justificar.",
+    "expects_unique_result": true,
+    "candidate_reference_solutions": [
+      {
+        "solution_id": "manual_control",
+        "strategy_id": "manual",
+        "strategy_label": "Controle de representação, não resposta de provider",
+        "claims": [
+          {
+            "claim_id": "c1",
+            "text": "Aplicando a propriedade distributiva: 3(x-2)=3x-6",
+            "normalized_form": "Aplicando a propriedade distributiva: 3(x-2)=3x-6",
+            "claim_type": "manual test claim",
+            "dependencies": [],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "DETERMINISTIC",
+            "verifier_reason": "Fixture manual; verificar somente o CheckSpec.",
+            "formalizability_candidate": false,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3*(x-2)",
+              "right": "3*x-6",
+              "variable": "x",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c2",
+            "text": "A equação torna-se: 3x-6=15",
+            "normalized_form": "A equação torna-se: 3x-6=15",
+            "claim_type": "manual test claim",
+            "dependencies": [
+              "c1"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "DETERMINISTIC",
+            "verifier_reason": "Fixture manual; verificar somente o CheckSpec.",
+            "formalizability_candidate": false,
+            "check": {
+              "kind": "NONE",
+              "left": "",
+              "right": "",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c3",
+            "text": "Somando 6 aos dois lados: 3x-6+6=15+6",
+            "normalized_form": "Somando 6 aos dois lados: 3x-6+6=15+6",
+            "claim_type": "manual test claim",
+            "dependencies": [
+              "c2"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "DETERMINISTIC",
+            "verifier_reason": "Fixture manual; verificar somente o CheckSpec.",
+            "formalizability_candidate": false,
+            "check": {
+              "kind": "NONE",
+              "left": "",
+              "right": "",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c4",
+            "text": "Dividindo ambos os lados por 3: 3x/3=21/3",
+            "normalized_form": "Dividindo ambos os lados por 3: 3x/3=21/3",
+            "claim_type": "manual test claim",
+            "dependencies": [
+              "c3"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "DETERMINISTIC",
+            "verifier_reason": "Fixture manual; verificar somente o CheckSpec.",
+            "formalizability_candidate": false,
+            "check": {
+              "kind": "NONE",
+              "left": "",
+              "right": "",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c5",
+            "text": "Verificando por substituição: 3(7-2)=15.",
+            "normalized_form": "Verificando por substituição: 3(7-2)=15.",
+            "claim_type": "manual test claim",
+            "dependencies": [
+              "c4"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "DETERMINISTIC",
+            "verifier_reason": "Fixture manual; verificar somente o CheckSpec.",
+            "formalizability_candidate": false,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3*(7-2)",
+              "right": "15",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "complete_roots",
+            "text": "Conjunto completo de soluções da equação declarada: {7}.",
+            "normalized_form": "Conjunto completo de soluções da equação declarada: {7}.",
+            "claim_type": "manual test claim",
+            "dependencies": [],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "DETERMINISTIC",
+            "verifier_reason": "Fixture manual; verificar somente o CheckSpec.",
+            "formalizability_candidate": false,
+            "check": {
+              "kind": "ROOT_SET",
+              "left": "3*(x-2)",
+              "right": "15",
+              "variable": "x",
+              "values": [
+                "7"
+              ]
+            }
+          }
+        ],
+        "final_result": {
+          "kind": "ROOT_SET",
+          "text": "S={7}",
+          "values": [
+            "7"
+          ],
+          "supporting_claim_ids": [
+            "complete_roots"
+          ]
+        },
+        "uncertainties": []
+      }
+    ],
+    "alternative_strategies": [
+      {
+        "strategy_id": "manual",
+        "description": "Passos condicionais explícitos como não verificados; conjunto de raízes verificado separadamente.",
+        "expected_key_claim_ids": [
+          "c1",
+          "c2",
+          "c3",
+          "c4",
+          "c5",
+          "complete_roots"
+        ]
+      }
+    ],
+    "warnings": [],
+    "uncertainties": []
+  }
+}

@@ -1,0 +1,344 @@
+{
+  "origin": "Archived real PreparationProposal from LIVE call 116; unmodified proposal and historical analysis, no student data.",
+  "source_artifact_sha256": "d637337b00e79b337ddd6f86676b40e5255d24fccc2f8d2188f3111caef80b9b",
+  "problem_id": "dyn_0aa885b4a09f407e8ee6cd74ebb42198",
+  "preparation_id": "dprep_23987f218d39405db899d9e57f07b1d5",
+  "statement": "Resolva 3(x − 2) = 15 no conjunto dos números reais.\nJustifique as transformações utilizadas e verifique sua resposta\npor substituição na equação original.",
+  "provenance": {
+    "response_id": "resp_028e66956162bc91016b120cd7c35c87d2ba9fbfb24113dba7",
+    "prompt_version": "dynamic-dy2.v1:prepare",
+    "schema_version": "PreparationProposal.v1",
+    "code_content_sha256": "ef6d39639a683dbef9c5625811983dca76989478f568d53afe839be27cf90ba1",
+    "input_sha256": "e29f08640b7a01f1a8dda0a2256904d60239edc0ce83e21b3ae732712e5ca338",
+    "output_sha256": "fd3f1df9c8b4d5b48f458b28c5246396763fb395a77af57aa4de627f2202c33d",
+    "requested_model": "gpt-4.1",
+    "returned_model": "gpt-4.1-2025-04-14"
+  },
+  "proposal": {
+    "mathematical_domain": "Equações do 1º grau (álgebra, conjuntos numéricos)",
+    "normalized_problem": "Resolva a equação 3(x−2)=15 no conjunto dos números reais. Justifique as transformações e verifique a solução por substituição.",
+    "data": [
+      "Equação: 3(x−2)=15",
+      "Domínio: ℝ (números reais)"
+    ],
+    "assumptions": [
+      {
+        "text": "A variável x está no conjunto dos números reais.",
+        "source": "EXPLICIT"
+      }
+    ],
+    "objects": [
+      {
+        "name": "x",
+        "domain": "ℝ",
+        "constraints": []
+      }
+    ],
+    "target": "Determinar o valor real de x que satisfaz a equação dada e verificar por substituição.",
+    "expects_unique_result": true,
+    "candidate_reference_solutions": [
+      {
+        "solution_id": "main_isolamento",
+        "strategy_id": "isolamento",
+        "strategy_label": "Isolamento clássico da incógnita",
+        "claims": [
+          {
+            "claim_id": "c1",
+            "text": "Aplicando a propriedade distributiva: 3(x-2)=3x-6",
+            "normalized_form": "3(x-2) = 3x - 6",
+            "claim_type": "Propriedade distributiva",
+            "dependencies": [],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "SYMBOLIC_ALGEBRA",
+            "verifier_reason": "Regra elementar de álgebra",
+            "formalizability_candidate": true,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3(x-2)",
+              "right": "3x-6",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c2",
+            "text": "A equação torna-se: 3x-6=15",
+            "normalized_form": "3x-6=15",
+            "claim_type": "Reescrita da equação",
+            "dependencies": [
+              "c1"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "SYMBOLIC_ALGEBRA",
+            "verifier_reason": "Reescrita lógica após distribuição",
+            "formalizability_candidate": true,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3x-6",
+              "right": "15",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c3",
+            "text": "Somando 6 aos dois lados: 3x-6+6=15+6",
+            "normalized_form": "3x=21",
+            "claim_type": "Transposição",
+            "dependencies": [
+              "c2"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "SYMBOLIC_ALGEBRA",
+            "verifier_reason": "Adição inversa válida em ℝ",
+            "formalizability_candidate": true,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3x",
+              "right": "21",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c4",
+            "text": "Dividindo ambos os lados por 3: 3x/3=21/3",
+            "normalized_form": "x=7",
+            "claim_type": "Divisão",
+            "dependencies": [
+              "c3"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "SYMBOLIC_ALGEBRA",
+            "verifier_reason": "Divisão válida por 3≠0 em ℝ",
+            "formalizability_candidate": true,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "x",
+              "right": "7",
+              "variable": "",
+              "values": []
+            }
+          },
+          {
+            "claim_id": "c5",
+            "text": "Verificando a solução por substituição: 3(7-2)=15 ⇒ 3×5=15 ⇒ 15=15.",
+            "normalized_form": "3(7-2)=15",
+            "claim_type": "Verificação por substituição",
+            "dependencies": [
+              "c4"
+            ],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "EXACT_ARITHMETIC",
+            "verifier_reason": "Substituição direta numérica",
+            "formalizability_candidate": true,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3*(7-2)",
+              "right": "15",
+              "variable": "",
+              "values": []
+            }
+          }
+        ],
+        "final_result": {
+          "kind": "ROOT_SET",
+          "text": "A solução é x=7.",
+          "values": [
+            "7"
+          ],
+          "supporting_claim_ids": [
+            "c4",
+            "c5"
+          ]
+        },
+        "uncertainties": []
+      },
+      {
+        "solution_id": "alternativa_multiplicacao_inicial",
+        "strategy_id": "verificacao_inicial",
+        "strategy_label": "Teste direto de valores",
+        "claims": [
+          {
+            "claim_id": "d1",
+            "text": "Teste direto: Se x=7, então 3(7-2)=3×5=15.",
+            "normalized_form": "3(7-2)=15",
+            "claim_type": "Teste direto",
+            "dependencies": [],
+            "mathematical_objects": [
+              "x"
+            ],
+            "proposed_verifier": "EXACT_ARITHMETIC",
+            "verifier_reason": "Cálculo direto",
+            "formalizability_candidate": true,
+            "check": {
+              "kind": "EQUALITY",
+              "left": "3*(7-2)",
+              "right": "15",
+              "variable": "",
+              "values": []
+            }
+          }
+        ],
+        "final_result": {
+          "kind": "ROOT_SET",
+          "text": "x=7 verifica a equação.",
+          "values": [
+            "7"
+          ],
+          "supporting_claim_ids": [
+            "d1"
+          ]
+        },
+        "uncertainties": []
+      }
+    ],
+    "alternative_strategies": [
+      {
+        "strategy_id": "isolamento",
+        "description": "Isolamento tradicional da incógnita com distributiva.",
+        "expected_key_claim_ids": [
+          "c1",
+          "c2",
+          "c3",
+          "c4",
+          "c5"
+        ]
+      },
+      {
+        "strategy_id": "verificacao_inicial",
+        "description": "Teste direto de valores plausíveis para x.",
+        "expected_key_claim_ids": [
+          "d1"
+        ]
+      }
+    ],
+    "warnings": [],
+    "uncertainties": []
+  },
+  "historical_analysis": {
+    "verifier_plan": [
+      {
+        "claim_id": "c1",
+        "capability": "SYMBOLIC_ALGEBRA",
+        "reason": "Regra elementar de álgebra",
+        "available": true,
+        "requires_additional_input": false,
+        "status": "VERIFIED_WITHIN_SCOPE",
+        "detail": "Checagem exata executada: igualdade/conjunto completo confirmado.",
+        "scope": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.",
+        "verifier_version": "dynamic-exact-polynomial.v1"
+      },
+      {
+        "claim_id": "c2",
+        "capability": "SYMBOLIC_ALGEBRA",
+        "reason": "Reescrita lógica após distribuição",
+        "available": true,
+        "requires_additional_input": false,
+        "status": "CONTRADICTED",
+        "detail": "Checagem exata executada: afirmação contradita.",
+        "scope": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.",
+        "verifier_version": "dynamic-exact-polynomial.v1"
+      },
+      {
+        "claim_id": "c3",
+        "capability": "SYMBOLIC_ALGEBRA",
+        "reason": "Adição inversa válida em ℝ",
+        "available": true,
+        "requires_additional_input": false,
+        "status": "CONTRADICTED",
+        "detail": "Checagem exata executada: afirmação contradita.",
+        "scope": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.",
+        "verifier_version": "dynamic-exact-polynomial.v1"
+      },
+      {
+        "claim_id": "c4",
+        "capability": "SYMBOLIC_ALGEBRA",
+        "reason": "Divisão válida por 3≠0 em ℝ",
+        "available": true,
+        "requires_additional_input": false,
+        "status": "CONTRADICTED",
+        "detail": "Checagem exata executada: afirmação contradita.",
+        "scope": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.",
+        "verifier_version": "dynamic-exact-polynomial.v1"
+      },
+      {
+        "claim_id": "c5",
+        "capability": "EXACT_ARITHMETIC",
+        "reason": "Substituição direta numérica",
+        "available": true,
+        "requires_additional_input": false,
+        "status": "VERIFIED_WITHIN_SCOPE",
+        "detail": "Checagem exata executada: igualdade/conjunto completo confirmado.",
+        "scope": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.",
+        "verifier_version": "dynamic-exact-polynomial.v1"
+      },
+      {
+        "claim_id": "d1",
+        "capability": "EXACT_ARITHMETIC",
+        "reason": "Cálculo direto",
+        "available": true,
+        "requires_additional_input": false,
+        "status": "VERIFIED_WITHIN_SCOPE",
+        "detail": "Checagem exata executada: igualdade/conjunto completo confirmado.",
+        "scope": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.",
+        "verifier_version": "dynamic-exact-polynomial.v1"
+      }
+    ],
+    "candidate_checks": [
+      {
+        "solution_id": "main_isolamento",
+        "status": "CONTRADICTED",
+        "final_result_verified": false
+      },
+      {
+        "solution_id": "alternativa_multiplicacao_inicial",
+        "status": "PARTIALLY_VERIFIED",
+        "final_result_verified": false
+      }
+    ],
+    "strategy_checks": [
+      {
+        "strategy_id": "isolamento",
+        "status": "CONTRADICTED"
+      },
+      {
+        "strategy_id": "verificacao_inicial",
+        "status": "VERIFIED_WITHIN_SCOPE"
+      }
+    ],
+    "warnings": [
+      {
+        "code": "CONTRADICTED_CLAIM",
+        "message": "Claim contradito na solução main_isolamento",
+        "requires_review": true
+      },
+      {
+        "code": "FINAL_RESULT_UNVERIFIED",
+        "message": "Resultado final não corroborado pelos claims verificados: main_isolamento",
+        "requires_review": true
+      },
+      {
+        "code": "FINAL_RESULT_UNVERIFIED",
+        "message": "Resultado final não corroborado pelos claims verificados: alternativa_multiplicacao_inicial",
+        "requires_review": true
+      },
+      {
+        "code": "SCOPE_LIMIT",
+        "message": "Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira. Lean: FORMAL_NOT_ATTEMPTED.",
+        "requires_review": false
+      }
+    ],
+    "trust_state": "HUMAN_REVIEW_REQUIRED"
+  }
+}
