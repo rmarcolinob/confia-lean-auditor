@@ -82,7 +82,7 @@ def test_bulk_failure_isolated_and_explicit_rubric_approval(setup,monkeypatch):
     monkeypatch.setattr(activities,'PreparationService',lambda store:PreparationService(store,provider))
     doc=activity()
     for title in ['Boa','Falha']:
-        problem=dynamic_store().create(CreateProblem(title=title,statement='Resolva x²-5x+6=0.',max_score='10',correction_mode='DYNAMIC'),ACTOR)
+        problem=dynamic_store().create(CreateProblem(title=title,statement='Resolva em R: x²-5x+6=0.',max_score='10',correction_mode='DYNAMIC'),ACTOR)
         doc=add_question(doc,problem)
     aid=doc['assessment']['assessment_id']
     result=activities.prepare_many(aid,Prepare(),USER)

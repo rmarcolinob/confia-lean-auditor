@@ -8,7 +8,7 @@ from confia_lean_auditor.core.math_canonical import parse_math, equivalent
 from confia_lean_auditor.core.math_canonical.rational import rational_value
 from .preparation_models import CheckResult, CandidateCheck, PreparationAnalysis, Warning, StrategyCheck
 
-VERSION = 'dynamic-exact-polynomial.v1'
+VERSION = 'dynamic-exact-polynomial.v2'
 SCOPE = 'Apenas expressão declarada, polinômio univariado racional; não certifica interpretação, hipóteses ou solução inteira.'
 
 
@@ -124,7 +124,30 @@ def warning(code, message):
     return Warning(code=code, message=message, requires_review=True)
 
 
-def analyze(proposal):
+def source_root_check_matches(spec, source_statement):
+    """Reuse the existing closed source grammar; never parse model-authored prose.
+
+    A full source sentence outside that grammar (including additional conditions)
+    remains unbound. No new implication or natural-language verifier is added.
+    """
+    if not source_statement or spec.kind != 'ROOT_SET':
+        return False
+    # Lazy import: the grader itself uses the polynomial primitives above.
+    from .grader import problem_equation
+    try:
+        _, _, variable, source_polynomial, _ = problem_equation(source_statement)
+        return (spec.variable == variable and source_polynomial ==
+                add(polynomial(spec.left, variable), polynomial(spec.right, variable), -1))
+    except (ValueError, OverflowError, ZeroDivisionError, RecursionError):
+        return False
+
+
+def analyze(proposal, *, source_statement=None):
+    """Check declared mathematics, with optional immutable source text from storage.
+
+    Model fields never supply source authority. Historical analyses are read as
+    stored, not passed through this function on retrieval.
+    """
     checks = tuple(check_claim(c) for s in proposal.candidate_reference_solutions for c in s.claims)
     by_id = {c.claim_id:c for c in checks}
     warnings = list(proposal.warnings)
@@ -155,6 +178,21 @@ def analyze(proposal):
                     and rational_value(claims[k].check.right) == value for k in final.supporting_claim_ids)
         else:
             signatures.append((final.kind, final.text.strip().casefold()))
+        # Equal answer values alone cannot bind a check to the source equation.
+        # Only the existing closed source grammar may establish that binding.
+        bound = final.kind == 'ROOT_SET' and any(
+            by_id[k].status == 'VERIFIED_WITHIN_SCOPE'
+            and {rational_value(v) for v in claims[k].check.values} == set(values)
+            and source_root_check_matches(claims[k].check, source_statement)
+            for k in final.supporting_claim_ids) if verified else False
+        if verified and not bound:
+            warnings.append(warning('FINAL_RESULT_SOURCE_UNVERIFIED',
+                'Check de suporte verificado somente para a expressão declarada; vínculo ao enunciado '
+                'original e ao domínio não estabelecido independentemente: ' + solution.solution_id))
+            verified = False
+        if any(c.status == 'UNVERIFIED' for c in local):
+            warnings.append(warning('UNVERIFIED_CLAIM',
+                'Há passos fora do contrato ou sem verificação: ' + solution.solution_id))
         if any(c.status == 'CONTRADICTED' for c in local):
             status = 'CONTRADICTED'
             warnings.append(warning('CONTRADICTED_CLAIM', 'Claim contradito na solução ' + solution.solution_id))

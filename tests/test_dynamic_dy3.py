@@ -23,6 +23,7 @@ from confia_lean_auditor.dynamic.grader import (
     DynamicSolutionGrader,
     extract,
     problem_equation,
+    norm,
 )
 from confia_lean_auditor.submissions.schemas import TranscriptionSegment
 from test_dynamic_dy2 import ControlledProvider, proposal
@@ -83,6 +84,31 @@ def prepared(question=QUESTION, criteria=None, review=False):
         ACTOR,
     )
     p = proposal()
+    # A preparation must now actually describe its sealed source. This fixture
+    # constructs exact reference checks independently of the student's claims.
+    try:
+        left, right, variable, polynomial, roots = problem_equation(question)
+    except ValueError:
+        pass  # Unsupported source remains explicitly review-only.
+    else:
+        left, right = norm(left), norm(right)
+        values = [str(r) for r in sorted(roots)]
+        degree = max(polynomial)
+        factors = '*'.join('('+variable+'-('+r+'))' for r in values)
+        if len(values) == 1 and degree == 2:
+            factors = '('+factors+')^2'
+        factorized = '('+str(polynomial[degree])+')*('+factors+')'
+        solution = p['candidate_reference_solutions'][0]
+        identity, complete = solution['claims']
+        identity.update(text='Fatoração do polinômio da fonte.',normalized_form=factorized,
+            mathematical_objects=[variable],check=dict(kind='EQUALITY',
+                left='('+left+')-('+right+')',right=factorized,variable=variable,values=[]))
+        complete.update(text='Raízes completas da equação da fonte.',normalized_form=str(values),
+            mathematical_objects=[variable],check=dict(kind='ROOT_SET',left=left,right=right,
+                variable=variable,values=values))
+        solution['final_result'].update(text=str(values),values=values)
+        p.update(normalized_problem=question,data=[left+'='+right],
+            objects=[dict(name=variable,domain='R',constraints=[])])
     p["warnings"] = (
         [dict(code="REVIEW", message="Confira a interpretação.", requires_review=True)]
         if review

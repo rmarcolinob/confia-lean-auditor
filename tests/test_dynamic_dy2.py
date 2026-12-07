@@ -83,7 +83,7 @@ def approve(store,doc,ack=False):
 
 def test_preparation_stages_exact_checks_binding_provenance_and_no_autoapproval(store):
     provider=ControlledProvider();doc=prepare(store,provider=provider)
-    assert [p['status'] for p in doc['preparations']]==['PENDING','RUNNING','READY_FOR_REVIEW']
+    assert [p['status'] for p in doc['preparations']]==['PENDING','RUNNING','REVIEW_REQUIRED']
     prep=doc['current_preparation'];assert prep['statement_version']==1
     assert prep['proposal']['candidate_reference_solutions'][0]['final_result']['values']==['2','3']
     assert len(prep['proposal']['alternative_strategies'])==2
@@ -110,9 +110,10 @@ def test_ai_suggestion_regeneration_edit_and_explicit_approval(store):
         max_score=10,criteria=criteria),ACTOR,base_id=doc['rubrics'][-1]['rubric_id'])
     assert doc['rubrics'][-1]['status']=='TEACHER_EDITED'
     assert doc['rubrics'][-1]['generation']['generation']['provider']=='controlled-test'
-    doc=approve(store,doc)
+    with pytest.raises(DynamicConflict,match='avisos'):approve(store,doc)
+    doc=approve(store,doc,True)
     assert doc['rubrics'][-1]['status']=='APPROVED'
-    assert doc['packages'][-1]['preparation_status']=='READY_FOR_REVIEW'
+    assert doc['packages'][-1]['preparation_status']=='REVIEW_REQUIRED'
     assert doc['current_configuration']['package']['package_sha256']
 
 
@@ -129,7 +130,7 @@ def test_ambiguity_visible_and_acknowledgement_does_not_upgrade_trust(store):
 
 
 def test_statement_change_supersedes_preparation_and_derived_rubric(store):
-    doc=approve(store,suggest(store,prepare(store)))
+    doc=approve(store,suggest(store,prepare(store)),True)
     files={p:p.read_bytes() for p in store.folder(doc['problem']['problem_id']).glob('*.json')}
     doc=store.statement(doc['problem']['problem_id'],CreateStatement(expected_revision=doc['revision'],statement='Resolva y² - 9 = 0',max_score=10),ACTOR)
     assert doc['current_preparation'] is None and doc['current_configuration'] is None
@@ -144,7 +145,7 @@ def test_new_preparation_keeps_previous_history_and_blocks_old_draft_approval(st
     doc=suggest(store,prepare(store));old=deepcopy(doc['preparations'])
     doc=prepare(store,doc)
     assert doc['preparations'][:len(old)]==old
-    assert [p['effective_status'] for p in doc['preparation_history']]==['SUPERSEDED','READY_FOR_REVIEW']
+    assert [p['effective_status'] for p in doc['preparation_history']]==['SUPERSEDED','REVIEW_REQUIRED']
     with pytest.raises(DynamicConflict):approve(store,doc)
     doc=suggest(store,doc)
     assert doc['rubrics'][-1]['preparation_reference']['preparation_version']==2
@@ -309,6 +310,10 @@ def test_real_adapter_wire_schema_provenance_and_no_secret_in_output(monkeypatch
     monkeypatch.setenv('OPENAI_API_KEY','secret-not-to-persist')
     result,meta=OpenAIPreparationProvider().generate('prepare',{'statement':'x²-5x+6=0'},PreparationProposal)
     assert meta.returned_model=='returned-model' and meta.output_sha256==canonical_sha256(raw)
+    assert meta.prompt_version=='dynamic-preparation.v2:prepare'
+    assert meta.schema_version=='PreparationProposal.v2'
+    assert meta.max_output_tokens==10000
+    assert captured['request']['text']['format']['name']=='PreparationProposal'
     assert meta.code_content_sha256 and 'secret-not-to-persist' not in meta.model_dump_json()
     assert not captured['request']['store'] and 'tools' not in captured['request']
     assert captured['client']['max_retries']==0 and captured['client']['timeout']==90
@@ -353,7 +358,7 @@ def test_expired_running_preparation_can_retry_without_overwriting_history(store
     doc=prepare(store,doc)
     assert doc['preparation_history'][0]['failure_code']=='INTERRUPTED_OR_EXPIRED'
     assert doc['current_preparation']['preparation_version']==2
-    assert doc['current_preparation']['status']=='READY_FOR_REVIEW'
+    assert doc['current_preparation']['status']=='REVIEW_REQUIRED'
 
 
 def test_expected_unique_answer_with_multiple_values_requires_review():
@@ -376,7 +381,7 @@ def test_current_endpoint_keeps_exact_approved_preparation_when_new_one_exists(a
     doc=client.post(prefix+'/preparations',json={'expected_revision':doc['revision']}).json()
     first=doc['current_preparation']['preparation_id']
     doc=client.post(prefix+'/rubric-suggestion',json={'expected_revision':doc['revision'],'preparation_id':first}).json()
-    doc=client.post(prefix+'/rubrics/'+doc['rubrics'][-1]['rubric_id']+'/approve',json={'expected_revision':doc['revision']}).json()
+    doc=client.post(prefix+'/rubrics/'+doc['rubrics'][-1]['rubric_id']+'/approve',json={'expected_revision':doc['revision'],'acknowledge_warnings':True}).json()
     approved=doc['current_configuration']
     doc=client.post(prefix+'/preparations',json={'expected_revision':doc['revision']}).json()
     current=client.get(prefix+'/current').json()

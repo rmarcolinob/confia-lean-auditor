@@ -1,5 +1,6 @@
 """DY2 lifecycle over the DY1 append-only aggregate; network outside storage locks."""
 from datetime import timedelta
+import os
 from uuid import uuid4
 from .models import (DynamicDocument, DynamicEvent, RubricGeneration, SaveRubric, SuggestedRubric, model_sha256)
 from .preparation_models import PreparationRecord, PreparationProposal, PreparationReference, SemanticReview
@@ -9,11 +10,23 @@ from .verification import analyze, warning
 
 TERMINAL = {'READY_FOR_REVIEW', 'REVIEW_REQUIRED', 'FAILED'}
 
+# Teacher preparation only. Self-study and explicit injected providers are unchanged.
+TEACHER_CONTRACT_ENV = 'CONFIA_DYNAMIC_TEACHER_PREPARATION_CONTRACT'
+
+
+def configured_teacher_provider():
+    contract = os.getenv(TEACHER_CONTRACT_ENV, 'legacy')
+    if contract == 'legacy':
+        return OpenAIPreparationProvider()
+    if contract == 'draft-v1':
+        return OpenAIPreparationProvider(preparation_contract='draft-v1')
+    raise ValueError('unsupported teacher preparation contract')
+
 
 class PreparationService:
     def __init__(self, store, provider=None):
         self.store = store
-        self.provider = provider or OpenAIPreparationProvider()
+        self.provider = provider if provider is not None else configured_teacher_provider()
 
     def _event(self, document, preparation, kind, actor, reason=None):
         package = next(p for p in document.packages if p.package_id == preparation.source_package_id)
@@ -53,7 +66,7 @@ class PreparationService:
         try:
             proposal, provenance = self.provider.generate('prepare', payload, PreparationProposal)
             proposal = PreparationProposal.model_validate(proposal.model_dump())
-            analysis = analyze(proposal)
+            analysis = analyze(proposal, source_statement=statement.statement)
             prep = prep.model_copy(update=dict(status='READY_FOR_REVIEW' if analysis.trust_state == 'CHECKED_WITHIN_SCOPE' else 'REVIEW_REQUIRED',
                 completed_at=now(), proposal=proposal, analysis=analysis, provenance=provenance))
         except Exception as exc:

@@ -31,11 +31,20 @@ Capability = Literal['EXACT_ARITHMETIC', 'SYMBOLIC_ALGEBRA', 'NUMERICAL',
 
 
 class CheckSpec(Evidence):
-    kind: Literal['EQUALITY', 'ROOT_SET', 'NONE']
-    left: str = Field(max_length=2048)
-    right: str = Field(max_length=2048)
-    variable: str = Field(max_length=20)
-    values: tuple[str, ...] = Field(max_length=20)
+    kind: Literal['EQUALITY', 'ROOT_SET', 'NONE'] = Field(description=
+        'EQUALITY: unconditional polynomial identity or numeric equality, never an equation assumed true. '
+        'ROOT_SET: complete solution set of the declared polynomial equation. '
+        'NONE: conditional implication, equation transformation or other unsupported claim; remains unverified.')
+    left: str = Field(max_length=2048, description=
+        'Left expression only. Use explicit multiplication, e.g. 2*(t-3). For NONE use an empty string.')
+    right: str = Field(max_length=2048, description=
+        'Right expression only. EQUALITY asserts equality for all variable values, not just solutions. '
+        'ROOT_SET instead solves left=right. For NONE use an empty string.')
+    variable: str = Field(max_length=20, description=
+        'Single polynomial variable for ROOT_SET or symbolic EQUALITY; empty for numeric EQUALITY/NONE.')
+    values: tuple[str, ...] = Field(max_length=20, description=
+        'Complete distinct rational roots for ROOT_SET; empty for EQUALITY/NONE. '
+        'A successful substitution does not establish completeness or uniqueness.')
 
 
 class ReferenceClaim(Evidence):
@@ -55,7 +64,10 @@ class FinalResult(Evidence):
     kind: Literal['ROOT_SET', 'EXPRESSION', 'TEXT', 'NO_SOLUTION', 'NON_UNIQUE', 'UNKNOWN']
     text: str
     values: tuple[str, ...]
-    supporting_claim_ids: tuple[str, ...]
+    supporting_claim_ids: tuple[str, ...] = Field(description=
+        'IDs of relevant local claims. A ROOT_SET conclusion must reference a ROOT_SET check '
+        'for the original equation with the same complete roots, never just a numeric substitution '
+        'or a check of another equation. These model-supplied links do not certify source interpretation.')
 
 
 class CandidateSolution(Evidence):

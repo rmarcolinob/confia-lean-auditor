@@ -151,7 +151,7 @@ def prepare(identifier,user):
             source_sha256=digest,source_submission_id=sid,statement=statement.model_dump(mode='json'),created_at=stamp)
         try:
             gen=provider();proposal,meta=gen.generate('study_prepare',dict(statement=statement.model_dump(mode='json'),context='SELF_STUDY'),PreparationProposal)
-            proposal=PreparationProposal.model_validate(proposal.model_dump());analysis=analyze(proposal)
+            proposal=PreparationProposal.model_validate(proposal.model_dump());analysis=analyze(proposal,source_statement=statement.statement)
             prep=PreparationRecord(preparation_id='dprep_'+uuid4().hex,preparation_version=version,problem_id=d['problem_id'],source_package_id=pkg,
                 statement_version=rev.revision_number,statement_sha256=canonical_sha256(statement.model_dump(mode='json')),
                 status='READY_FOR_REVIEW' if analysis.trust_state=='CHECKED_WITHIN_SCOPE' else 'REVIEW_REQUIRED',created_at=stamp,completed_at=now(),requested_by=user.user_id,
