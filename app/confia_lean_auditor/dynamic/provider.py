@@ -74,6 +74,38 @@ PROMPTS = {
 }
 
 
+# CONFIA_RUBRIC_130_GUIDANCE_V1: generation constraints; validators remain authoritative.
+# The historical SuggestedRubric response in call 130 violated the two relations
+# specified below. Guidance is deliberately not a silent repair or a fallback.
+PROMPTS['rubric'] += """
+MANDATORY CROSS-FIELD RULES. Check every criterion before returning JSON:
+1. A criterion's max_points is its FULL award. A credit_levels entry is a PARTIAL
+   award, so it must have points > 0 and points STRICTLY LESS than that SAME
+   criterion's max_points. Never put a full-credit level into credit_levels.
+   Example: with max_points="3", a partial level points="1" is valid;
+   points="3" is INVALID. If no mathematically justified partial level exists,
+   use credit_levels=[]; never invent an intermediate award or arbitrary range.
+2. For dependency_rules of kind PROCEDURAL or CARRY_FORWARD, minimum_points
+   MUST be JSON null, never a number. Numeric minimum_points is permitted ONLY
+   for kind MATHEMATICAL; if present, it must be > 0 and no larger than the
+   referenced prerequisite criterion's max_points. For MATHEMATICAL, null means
+   the full prerequisite is required. Do not create unnecessary dependencies.
+   Example: kind="PROCEDURAL", minimum_points=null is valid;
+   kind="PROCEDURAL", minimum_points="1" is INVALID.
+   Example: kind="CARRY_FORWARD", minimum_points=null is valid;
+   kind="MATHEMATICAL", minimum_points="1" may be valid if the predecessor
+   exists and its maximum is at least 1.
+3. Every dependency_rules.criterion_id must occur in that criterion's
+   dependencies, without duplicate rules, self-cycles, or unknown criteria.
+4. Check: criteria sum exactly to max_score; order begins at 1 and is contiguous;
+   the partial-credit rules above hold for EACH criterion; the dependency kind
+   and minimum_points combination above holds for EVERY rule. If in doubt,
+   omit unjustified optional partial levels or dependencies rather than making
+   mathematically ungrounded constraints. Preserve mathematical objectives,
+   evidence, alternate valid methods and explicit uncertainty. For teacher rubrics, explicit teacher
+   approval remains obligatory; never grade or approve a student here.
+"""
+
 # Examples explain the existing bounded contract; they are not problem-specific rules.
 PROMPTS['prepare'] += '''
 CheckSpec representation examples (not solutions to the supplied problem):
@@ -150,7 +182,7 @@ class OpenAIPreparationProvider:
         draft_schema_version = (DRAFT_VERSION + ';adapter=' + ADAPTER_VERSION +
                                 ';internal=' + PREPARATION_SCHEMA_VERSION) if use_draft else None
         meta = GenerationProvenance(provider='openai', requested_model=model,
-            returned_model=response.model, reasoning_effort=effort, prompt_version=(DRAFT_PREPARATION_PROMPT_VERSION + ':' + operation if use_draft else PREPARATION_PROMPT_VERSION + ':' + operation if operation in {'prepare', 'study_prepare'} else 'self-study-feedback.v2' if operation=='study_feedback' else PROMPT_VERSION + ':' + operation + (':credit-v1' if operation=='rubric' else '')),
+            returned_model=response.model, reasoning_effort=effort, prompt_version=(DRAFT_PREPARATION_PROMPT_VERSION + ':' + operation if use_draft else PREPARATION_PROMPT_VERSION + ':' + operation if operation in {'prepare', 'study_prepare'} else 'self-study-feedback.v2' if operation=='study_feedback' else PROMPT_VERSION + ':' + operation + (':credit-v2' if operation in {'rubric','study_rubric'} else '')),
             schema_version=(draft_schema_version if use_draft else PREPARATION_SCHEMA_VERSION
                             if response_type is PreparationProposal else RUBRIC_SCHEMA_VERSION
                             if response_type.__name__ == 'SuggestedRubric' else response_type.__name__ + '.v1'),
