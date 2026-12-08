@@ -1,0 +1,21 @@
+{
+  "appId": "br.confia.professor.local",
+  "appName": "ConfIA Professor",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "loggingBehavior": "none",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "SystemBars": {
+      "insetsHandling": "native"
+    }
+  }
+}

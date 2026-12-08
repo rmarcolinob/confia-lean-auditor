@@ -1,0 +1,26 @@
+{
+  "name": "confia-mobile-teacher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "playwright test",
+    "test:browser": "playwright test",
+    "android:sync": "npm run build && cap sync android",
+    "android:debug": "node android-build.mjs",
+    "android:brand": "node brand-android.mjs",
+    "test:package": "node --test checks/package.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/android": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "@playwright/test": "1.65.2"
+  }
+}

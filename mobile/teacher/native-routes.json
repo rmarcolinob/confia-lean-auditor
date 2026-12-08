@@ -1,0 +1,246 @@
+[
+  {
+    "method": "GET",
+    "path": "/tme/home-summary"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/problems"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/submission"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/pages/{page_index}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/recognitions/{recognizer_run_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/recognition-status"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/scan-manifest"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/transcriptions"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/transcriptions/{transcription_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/audits"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/decision"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/decisions"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/originals/{page_index}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/original-document"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/original-text"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/assessments"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/exam-submissions"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/exam-submissions/{exam_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/exam-submissions/{exam_id}/pages"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/exam-submissions/{exam_id}/assets/{asset_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/exam-submissions/{exam_id}/question-attempts"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/exam-submissions/{exam_id}/correction"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/question-attempts/{case_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/question-attempts/{case_id}/workspace"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/problems"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/capabilities"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/problems/{problem_id}/versions"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/problems/{problem_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/problems/{problem_id}/current"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/problems/{problem_id}/preparations"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/problems/{problem_id}/preparations/{preparation_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/assessments"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/assessments/{identifier}"
+  },
+  {
+    "method": "GET",
+    "path": "/institutional/me/context"
+  },
+  {
+    "method": "GET",
+    "path": "/institutional/me/schools"
+  },
+  {
+    "method": "GET",
+    "path": "/institutional/schools/{school_id}/classrooms"
+  },
+  {
+    "method": "GET",
+    "path": "/institutional/classrooms/{classroom_id}/students"
+  },
+  {
+    "method": "GET",
+    "path": "/assessments"
+  },
+  {
+    "method": "GET",
+    "path": "/assessments/{assessment_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/assessments/{assessment_id}/progress"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/recognition-providers"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/pages/{page_index}"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/snapshot"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/recognitions"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/recognitions/{recognizer_run_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/transcriptions"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/audits"
+  },
+  {
+    "method": "GET",
+    "path": "/submissions/{submission_id}/teacher-decision"
+  },
+  {
+    "method": "POST",
+    "path": "/tme/direct-solutions"
+  },
+  {
+    "method": "POST",
+    "path": "/tme/cases/{case_id}/scan"
+  },
+  {
+    "method": "GET",
+    "path": "/transcriptions/{transcription_id}"
+  },
+  {
+    "method": "GET",
+    "path": "/tme/cases/{case_id}/audits/{audit_run_id}/diagnostics"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/attempts/{case_id}/policy"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/attempts/{case_id}/human-decisions"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/attempts/{case_id}/audits/{run_id}/independent-reviews"
+  },
+  {
+    "method": "GET",
+    "path": "/dynamic/attempts/{case_id}/audits/{run_id}/reconciliations"
+  },
+  {
+    "method": "POST",
+    "path": "/tme/cases"
+  }
+]

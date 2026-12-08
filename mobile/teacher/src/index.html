@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B2F6B">
+  <title>ConfIA Professor</title>
+  <link rel="stylesheet" href="/static/design-system.css">
+  <link rel="stylesheet" href="/static/tme/tme-theme.css">
+  <link rel="stylesheet" href="/static/tme/home.css">
+  <link rel="stylesheet" href="/mobile/assets/mobile.css">
+  <link rel="stylesheet" href="/mobile/assets/reference.css">
+  <script src="/mobile/config.js"></script>
+  <script src="/mobile/assets/client.js"></script>
+</head>
+<body data-mobile="true" data-mobile-entry="true">
+  <a class="skip-link" href="#mobile-main">Ir para o conteúdo</a>
+  <header class="home-header mobile-header">
+    <a class="home-brand" href="/mobile/" aria-label="ConfIA Professor — início"><strong>ConfIA</strong><span>Área do professor<br>Correção assistida</span></a>
+    <details id="mobile-profile" class="home-avatar" hidden><summary aria-label="Perfil do professor" id="mobile-avatar"></summary><div class="home-session-menu"><p id="mobile-identity"></p><button id="mobile-logout" type="button">Encerrar sessão</button></div></details>
+  </header>
+  <main id="mobile-main" tabindex="-1">
+    <section id="mobile-status" class="mobile-status" role="status" aria-live="polite"><p>Verificando sua sessão…</p></section>
+    <section id="mobile-welcome" class="mobile-welcome" hidden>
+      <div class="mobile-intro"><p class="home-greeting">ConfIA Professor</p><h1>Matemática<br>com confiança.</h1><p>Da preparação à decisão docente, acompanhe cada solução com clareza.</p><div id="mobile-welcome-illustration" aria-hidden="true"></div></div>
+      <div class="mobile-login-card"><h2>Seu espaço de trabalho</h2><p>Correção assistida, atividades e devolutivas em um só lugar.</p><a class="button-primary mobile-continue" href="#login">Entrar como professor</a><p class="mobile-caption">Acesso com sua conta institucional.</p></div>
+    </section>
+    <section id="mobile-login" class="mobile-login-card" aria-labelledby="login-title" hidden>
+      <a class="mobile-back" href="#welcome">‹ Voltar</a><p class="home-greeting">Acesso docente</p><h1 id="login-title">Bom ter você aqui.</h1><p>Entre com sua conta de professor para continuar.</p>
+      <form id="login-form">
+        <label for="login">Login institucional</label><input id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="80" required>
+        <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="login-message" role="alert" aria-live="polite"></p><button class="button-primary" type="submit">Entrar</button>
+      </form>
+      <p class="mobile-caption">O acesso respeita as permissões da sua instituição.</p>
+    </section>
+    <section id="mobile-home" aria-label="Início do professor" hidden></section>
+  </main>
+  <footer class="mobile-footer">ConfIA · Confiabilidade e Explicabilidade em Matemática</footer>
+  <nav id="mobile-bottom-nav" class="home-bottom-nav" aria-label="Navegação do professor" hidden></nav>
+  <script src="/static/tme/home.js"></script>
+  <script src="/mobile/assets/app.js"></script>
+</body>
+</html>

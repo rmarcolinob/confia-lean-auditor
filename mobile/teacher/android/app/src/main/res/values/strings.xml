@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ConfIA Professor</string>
+    <string name="title_activity_main">ConfIA Professor</string>
+    <string name="package_name">br.confia.professor.local</string>
+    <string name="custom_url_scheme">br.confia.professor.local</string>
+</resources>

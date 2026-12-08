@@ -31,6 +31,13 @@ def auth_store() -> AuthStore:
 
 
 def optional_user(request: Request) -> Optional[AuthUser]:
+    principal = request.scope.get('_confia_mobile_principal')
+    if principal is not None:
+        from .mobile_transport import MobilePrincipal, mobile_enabled, PREFIX
+        if (isinstance(principal, MobilePrincipal) and mobile_enabled() and auth_enabled()
+                and request.scope.get('root_path', '').endswith(PREFIX)):
+            return principal.user
+        raise HTTPException(401, "Identidade móvel inválida.")
     return auth_store().session_user(request.cookies.get(COOKIE_NAME)) if auth_enabled() else None
 
 
