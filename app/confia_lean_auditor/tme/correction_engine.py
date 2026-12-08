@@ -123,7 +123,8 @@ def project_audit(run, case, detail, *, previous=None):
             reasons.append("Uma ou mais verificações não puderam concluir por erro técnico.")
         base["review_required"] = bool(reasons)
         base["analysis_status"] = "COMPLETED_WITH_REVIEW" if reasons else "COMPLETED"
-        if not run.source.dynamic_context and result.score is None:
+        if (base['suggested_score'] is None or base['technical_uncertainty']
+                or run.source.dynamic_context and not base.get('suggestion_ready')):
             # Audit execution may finish while mathematical correction remains
             # incomplete. Preserve the immutable run and its partial evidence.
             base["analysis_status"] = "INCOMPLETE"

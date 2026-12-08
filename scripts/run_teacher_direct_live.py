@@ -57,6 +57,69 @@ SEMANTIC_TRIAL_ITEM = "a"
 SEMANTIC_TRIAL_MAX_REQUESTS = 3
 SEMANTIC_TRIAL_RESERVE = Decimal("0.29")
 INCIDENT_126_PROBLEM = "dyn_a7302d5b81ff45fe8ff3deba86efed90"
+RECOVERY_MAX_REQUESTS = 40
+
+
+def recoverable_operation(halt, response, resume):
+    """No retry on refusal, validation error, manual STOP or uncertain transport."""
+    if halt is None:
+        return resume is not None  # An interrupted session still needs new consent.
+    if halt.get('failure_kind') == 'operational_window_exhausted':
+        return resume is not None
+    response = response or {}
+    return (halt.get('failure_kind') == 'provider_incomplete'
+            and response.get('status') == 'incomplete' and response.get('http_status') == 200
+            and response.get('incomplete_reason') == 'max_output_tokens'
+            and not response.get('refusal') and not response.get('provider_error_code')
+            and not response.get('provider_error_type'))
+
+
+def operational_recovery_plan(data, max_requests):
+    """Read-only plan. It grants nothing until the operator explicitly consumes it."""
+    from confia_lean_auditor.dynamic.store import DynamicStore
+    from confia_lean_auditor.dynamic.models import model_sha256
+    from confia_lean_auditor.submissions.integrity import canonical_sha256
+    from confia_lean_auditor.dynamic.provider import RUBRIC_SCHEMA_VERSION
+    data = Path(data)
+    folder = data / 'budget-control'
+    ledger = folder / 'provider-ledger.jsonl'
+    if (type(max_requests) is not int or not 1 <= max_requests <= RECOVERY_MAX_REQUESTS
+            or any(p.is_symlink() for p in (data, folder, ledger, data / 'dynamic')) or manual_stop(folder)):
+        raise DemoBudgetError('Plano de recuperação inválido ou parada manual ativa.')
+    state = read_ledger(ledger.read_bytes())
+    # First opening is tied to the recurrent 128 incident and its validated 127 preparation.
+    initial = not any(r['kind'] == 'operational_recovery_authorized' for r in state['records'])
+    if (not state['operational'] or state['pending'] is not None
+            or not recoverable_operation(state['halt'], state['response'], state['recovery'])
+            or state['calls'] + max_requests > state['max_calls']
+            or state['reserved'] + Decimal('0.29') * max_requests > state['cap_usd']
+            or RUBRIC_SCHEMA_VERSION != 'SuggestedRubric.v2'):
+        raise DemoBudgetError('Interrupção ou limites incompatíveis; recuperação bloqueada.')
+    store = DynamicStore(data / 'dynamic')
+    doc, digest = store._load(INCIDENT_126_PROBLEM)
+    prep = store.latest_preparation(doc)
+    if initial:
+        prior = next((r for r in state['records'] if r.get('kind') == 'response' and r.get('call') == 127), {})
+        failed = state['response'] or {}
+        if (state['calls'] != 128 or failed.get('call') != 128 or failed.get('schema_name') != 'SuggestedRubric'
+                or failed.get('model') != MODEL_PREPARATION or failed.get('max_output_tokens') != 10000
+                or failed.get('output_tokens') != 0
+                or prior.get('status') != 'completed' or prior.get('schema_name') != 'PreparationProposal'
+                or not prep or prep.status not in {'READY_FOR_REVIEW', 'REVIEW_REQUIRED'}
+                or not prep.provenance or not prior.get('response_id')
+                or prep.provenance.response_id != prior['response_id']
+                or prep.statement_sha256 != model_sha256(doc.statements[-1])):
+            raise DemoBudgetError('Incidente 128 ou preparação atual divergente; não reativar versões antigas.')
+    return dict(incident_call=128, problem_id=INCIDENT_126_PROBLEM,
+        expected_ledger_sha256=state['ledger_sha256'], halt_sha256=state['halt_sha256'],
+        document_sha256=digest, document_revision=doc.revision,
+        statement_payload_sha256=canonical_sha256(doc.statements[-1].model_dump(mode='json')),
+        current_preparation_id=prep.preparation_id if prep else None,
+        code_content_sha256=runtime_code_fingerprint(), rubric_schema_version=RUBRIC_SCHEMA_VERSION,
+        authorization_scope='existing_teacher_workflows_SPECIALIZED_and_DYNAMIC',
+        max_requests=max_requests, starting_calls=state['calls'], starting_reserved_usd=str(state['reserved']),
+        cap_usd=str(state['cap_usd']), max_calls=state['max_calls'],
+        uncertainty='remote_cause_unconfirmed_no_automatic_retry_or_limit_increase')
 
 
 def incident_126_origin(halt, response, records, calls):
@@ -258,6 +321,7 @@ FAILURE_KINDS = {
     "provider_refusal", "provider_response_error", "diagnostic_response_received", "unknown",
     "rubric_trial_response_received", "rubric_trial_complete", "rubric_trial_rejected",
     "semantic_trial_complete", "semantic_trial_rejected",
+    'operational_window_exhausted',
 }
 
 
@@ -363,6 +427,7 @@ def read_ledger(raw):
     trial = None
     semantic_trial = None
     operational = False
+    recovery = None
     pending = None
     interrupted_request = False
     unsuccessful_response = False
@@ -372,6 +437,10 @@ def read_ledger(raw):
     for line, event in zip(lines[1:], records[1:]):
         kind = event.get("kind")
         if kind == "reserved":
+            if recovery:
+                if (event.get('recovery_authorization_id') != recovery['authorization_id']
+                        or calls >= recovery['starting_calls'] + recovery['max_requests']):
+                    raise DemoBudgetError('Reserva fora da janela operacional autorizada.')
             if halt:
                 if event.get("semantic_trial_authorization_id"):
                     if (not semantic_trial or semantic_trial["closed"]
@@ -507,6 +576,31 @@ def read_ledger(raw):
             halt = halt_hash = response = None
             semantic_trial = trial = authorization = None
             interrupted_request = unsuccessful_response = False
+        elif kind == 'operational_recovery_authorized':
+            if (not operational or pending is not None
+                    or not recoverable_operation(halt, response, recovery)
+                    or (trial and not trial['closed']) or (semantic_trial and not semantic_trial['closed'])
+                    or authorization or not valid_binding(event)
+                    or event.get('expected_ledger_sha256') != prefix.hexdigest()
+                    or event.get('halt_sha256') != halt_hash
+                    or event.get('incident_call') != 128 or event.get('problem_id') != INCIDENT_126_PROBLEM
+                    or event.get('rubric_schema_version') != 'SuggestedRubric.v2'
+                    or event.get('authorization_scope') != 'existing_teacher_workflows_SPECIALIZED_and_DYNAMIC'
+                    or event.get('uncertainty') != 'remote_cause_unconfirmed_no_automatic_retry_or_limit_increase'
+                    or event.get('starting_calls') != calls or event.get('starting_reserved_usd') != str(reserved)
+                    or event.get('cap_usd') != str(cap) or event.get('max_calls') != maximum
+                    or type(event.get('max_requests')) is not int or not 1 <= event['max_requests'] <= RECOVERY_MAX_REQUESTS
+                    or calls + event['max_requests'] > maximum
+                    or reserved + Decimal('0.29') * event['max_requests'] > cap
+                    or not re.fullmatch(r'[a-f0-9]{64}', str(event.get('authorization_id', '')))
+                    or (recovery is None and (calls != 128 or not response or response.get('schema_name') != 'SuggestedRubric'))):
+                raise DemoBudgetError('Retomada operacional inválida ou divergente do histórico.')
+            recovery = event
+            if halt_hash:
+                authorizations.add(halt_hash)
+            halt = halt_hash = response = None
+            trial = semantic_trial = authorization = None
+            interrupted_request = unsuccessful_response = False
         elif kind == "diagnostic_authorized":
             contract = event_contract(event)
             if (not halt or not halt_hash or halt_hash in authorizations
@@ -565,11 +659,11 @@ def read_ledger(raw):
                 semantic_trial["closed"] = True
         elif kind in {"rubric_trial_authorized", "incident_126_authorized"}:
             contract = event_contract(event)
-            recovery = kind == "incident_126_authorized"
+            recovery126 = kind == "incident_126_authorized"
             origin_allowed = (incident_126_origin(halt, response, records[:records.index(event)], calls)
-                              if recovery else trial_origin_allowed(contract, halt, response, trial,
+                              if recovery126 else trial_origin_allowed(contract, halt, response, trial,
                                                                    records[:records.index(event)], calls))
-            if recovery and (not operational or trial or authorization or semantic_trial
+            if recovery126 and (not operational or trial or authorization or semantic_trial
                     or contract != "legacy" or event.get("incident_call") != 126
                     or event.get("problem_id") != INCIDENT_126_PROBLEM
                     or not re.fullmatch(r"[a-f0-9]{64}", str(event.get("document_sha256", "")))
@@ -628,7 +722,7 @@ def read_ledger(raw):
                 halt=halt, halt_sha256=halt_hash, response=response,
                 authorized_halts=authorizations, pending=pending, trial=trial,
                 diagnostic_authorization=authorization, semantic_trial=semantic_trial,
-                operational=operational,
+                operational=operational, recovery=recovery,
                 ledger_sha256=hashlib.sha256(raw).hexdigest())
 
 
@@ -645,6 +739,7 @@ class LiveBudget:
         self._diagnostic_id = None  # Never restored merely by restarting.
         self._trial_id = None  # Restart fails closed; the ledger never resets step counts.
         self._semantic_id = None  # One local session, never restored by restart.
+        self._recovery_id = None
         if sum(bool(v) for v in (authorize_extension, authorize_dynamic_run, authorize_operational)) > 1:
             raise DemoBudgetError("Autorize uma única fase de orçamento por inicialização.")
         if self.folder.is_symlink() or self.ledger.is_symlink():
@@ -666,7 +761,7 @@ class LiveBudget:
             state = self._state()
             self.calls, self.reserved = state["calls"], state["reserved"]
             self.cap_usd, self.max_calls = state["cap_usd"], state["max_calls"]
-            self.halted = state["halted"]
+            self.halted = state["halted"] or state['recovery'] is not None
             self.operational = state["operational"]
             self.ledger_sha256 = state["ledger_sha256"]
             if authorize_operational:
@@ -845,6 +940,18 @@ class LiveBudget:
             self.halted = True
             return identifier
 
+    def authorize_operational_recovery(self, plan):
+        with self.lock, self._history_lock():
+            self._unchanged()
+            if plan != operational_recovery_plan(self.folder.parent, plan.get('max_requests')):
+                raise DemoBudgetError('Plano divergente; nova revisão e consentimento necessários.')
+            event = dict(plan, kind='operational_recovery_authorized', authorization_id=secrets.token_hex(32))
+            read_ledger(self.ledger.read_bytes() + (json.dumps(event) + '\n').encode())
+            self.record(**event)
+            self._recovery_id = event['authorization_id']
+            self.halted = False
+            return self._recovery_id
+
     def authorize_specialized_semantic(self, *, expected_ledger_sha256, expected_halt_sha256,
                                       max_requests):
         """Explicit and bounded trial of *existing* Semantic B for TME2026P5(a)."""
@@ -878,15 +985,20 @@ class LiveBudget:
             self.halted = True  # Authorize an exception, never unhalt other flows.
             return identifier
 
-    def observe_semantic(self, call, provider, request):
+    def observe_semantic(self, call, provider, request, *, credit=False):
         """Check literal-source wire integrity; never score or change decisions."""
         self._local.semantic = None
         try:
             value = call(provider, request)
-            if not valid_semantic_opinion(value, request):
+            if credit:
+                from confia_lean_auditor.dynamic.semantic_credit import assess_credit
+                valid = not assess_credit(request, lambda _: value).get('error_type')
+            else:
+                valid = valid_semantic_opinion(value, request)
+            if not valid:
                 raise DemoBudgetError("Resposta semântica inválida; interromper.")
             context = self._local.semantic
-            if context:
+            if context and context[1]:
                 with self.lock, self._history_lock():
                     self._unchanged()
                     state = self._state()
@@ -905,12 +1017,12 @@ class LiveBudget:
             return value
         except Exception:
             context = self._local.semantic
-            if context and self._semantic_id:
+            if context and (self._semantic_id or context[1] is None):
                 with self.lock, self._history_lock():
                     self._unchanged()
                     self.record(kind="halted", call=context[0], error_type="DemoBudgetError",
-                                failure_kind="semantic_trial_rejected",
-                                semantic_trial_authorization_id=context[1])
+                                failure_kind="semantic_trial_rejected" if context[1] else 'content_validation_error',
+                                **(dict(semantic_trial_authorization_id=context[1]) if context[1] else {}))
                     self._semantic_id = None
                     self.halted = True
             raise
@@ -963,6 +1075,13 @@ class LiveBudget:
     def send(self, original, client, request, **kwargs):
         with self.lock, self._history_lock():
             self._unchanged()
+            state = self._state()
+            if state['pending'] is not None:
+                # BaseException/process cancellation can escape the transport
+                # handler. Its reservation remains spent even in this process.
+                self.halted = True
+                self._diagnostic_id = self._trial_id = self._semantic_id = self._recovery_id = None
+                raise DemoBudgetError('Inferência anterior sem resposta registrada; não repetir automaticamente.')
             if manual_stop(self.folder):
                 self.halted = True
                 self._diagnostic_id = None
@@ -979,6 +1098,14 @@ class LiveBudget:
             try:
                 group, model, output, raw = self.classify(request)
                 schema = json.loads(raw)["text"]["format"]["name"]
+                recovery = self._state()['recovery']
+                if recovery:
+                    if (self._recovery_id != recovery['authorization_id']
+                            or runtime_code_fingerprint() != recovery['code_content_sha256']):
+                        raise DemoBudgetError('Sessão ou código diverge da recuperação autorizada.')
+                    if self.calls >= recovery['starting_calls'] + recovery['max_requests']:
+                        failure_kind = 'operational_window_exhausted'
+                        raise DemoBudgetError('Janela consumida; nova autorização explícita necessária.')
                 if semantic_id:
                     window = self._state()["semantic_trial"]
                     if (not window or window["closed"] or window["awaiting"] is not None
@@ -1033,6 +1160,7 @@ class LiveBudget:
                 self.record(kind="reserved", call=self.calls, group=group, model=model,
                             schema_name=schema, max_output_tokens=output, reserved_usd=str(reserve),
                             cumulative_reserved_usd=str(self.reserved), request_sha256=hashlib.sha256(raw).hexdigest(),
+                            **(dict(recovery_authorization_id=self._recovery_id) if recovery else {}),
                             **(dict(diagnostic_authorization_id=diagnostic_id) if diagnostic_id else {}),
                             **(dict(trial_authorization_id=trial_id) if trial_id else {}),
                             **(dict(semantic_trial_authorization_id=semantic_id, source_sha256=source_sha,
@@ -1066,7 +1194,7 @@ class LiveBudget:
                     raise DemoBudgetError("Provedor não concluiu a operação solicitada.")
                 if not isinstance(payload, dict) or payload.get("status") != "completed":
                     raise DemoBudgetError("Envelope de resposta inválido.")
-                if semantic_id:
+                if group == 'semantic':
                     self._local.semantic = (self.calls, semantic_id)
                 if group == "preparation":
                     self._local.preparation = (self.calls, schema, diagnostic_id)
@@ -1251,6 +1379,10 @@ def main():
                         help="Uma única ampliação auditável, do teto cumulativo US$ 35 para US$ 100.")
     parser.add_argument("--authorize-incident-126", metavar="REVIEWED_PLAN_JSON",
                         help="Autorizar uma única recuperação 126: nova preparação, rubrica e revisão; sem elevar limites.")
+    parser.add_argument('--recovery-plan', type=int, metavar='MAX_REQUESTS',
+                        help='Somente imprimir plano de retomada 128 (1–40 chamadas), sem escrever ou autorizar.')
+    parser.add_argument('--authorize-operational-recovery', metavar='REVIEWED_PLAN_JSON',
+                        help='Consumir plano explicitamente revisado; janela da sessão, sem aumentar limites globais.')
     parser.add_argument("--port", type=int, default=8890)
     parser.add_argument("--preparation-contract", choices=("legacy", "draft-v1"), default="legacy",
                         help="draft-v1 somente em diagnóstico ou ensaio restrito; não autoriza chamadas por si só.")
@@ -1270,6 +1402,27 @@ def main():
     parser.add_argument("--expected-halt-sha256")
     parser.add_argument("--acknowledge-unknown-reason", action="store_true")
     args = parser.parse_args()
+    operational_plan = None
+    if args.recovery_plan is not None or args.authorize_operational_recovery:
+        if (args.offline or args.preparation_contract != 'legacy' or args.authorize_incident_126
+                or args.authorize_operational_live or args.authorize_extended_run or args.authorize_dynamic_run
+                or args.authorize_preparation_diagnostic or args.authorize_rubric_trial
+                or args.authorize_specialized_semantic or args.semantic_max_requests is not None
+                or args.trial_problem_id or args.trial_statement_sha256 or args.expected_ledger_sha256
+                or args.expected_halt_sha256 or args.acknowledge_unknown_reason
+                or args.recovery_plan is not None and (args.serve or args.authorize_operational_recovery)
+                or args.authorize_operational_recovery and not args.serve):
+            parser.error('Plano somente leitura ou retomada explícita com --serve; não combine autorizações.')
+        sys.path.insert(0, str(ROOT / 'app'))
+        try:
+            if args.recovery_plan is not None:
+                print(json.dumps(operational_recovery_plan(DATA, args.recovery_plan), ensure_ascii=False, indent=2))
+                return
+            operational_plan = json.loads(Path(args.authorize_operational_recovery).read_bytes())
+            if not isinstance(operational_plan, dict) or operational_plan != operational_recovery_plan(DATA, operational_plan.get('max_requests')):
+                raise DemoBudgetError('Plano divergente.')
+        except (OSError, ValueError, DemoBudgetError):
+            parser.error('Plano de retomada ausente, inválido ou divergente; nenhuma autorização registrada.')
     recovery_plan = None
     if args.authorize_incident_126:
         if (not args.serve or args.offline or args.preparation_contract != "legacy"
@@ -1336,7 +1489,7 @@ def main():
         parser.error("A extensão precisa ser autorizada junto com --serve.")
     if args.authorize_extended_run and args.authorize_dynamic_run:
         parser.error("Selecione somente uma extensão de orçamento por inicialização.")
-    if args.authorize_specialized_semantic or args.authorize_operational_live or args.authorize_incident_126:
+    if args.authorize_specialized_semantic or args.authorize_operational_live or args.authorize_incident_126 or operational_plan:
         # Do not consume a one-shot consent if the visual-test server still owns this port.
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             try:
@@ -1375,6 +1528,8 @@ def main():
                       expected_halt_sha256=args.expected_halt_sha256)
     if recovery_plan is not None:
         gate.authorize_incident_126(recovery_plan)
+    if operational_plan is not None:
+        gate.authorize_operational_recovery(operational_plan)
     if args.authorize_preparation_diagnostic:
         gate.authorize_preparation_diagnostic(
             expected_ledger_sha256=args.expected_ledger_sha256,
@@ -1395,9 +1550,13 @@ def main():
     import uvicorn
     from confia_lean_auditor.dynamic.provider import OpenAIPreparationProvider
     from confia_lean_auditor.semantic_policy.service import SemanticProvider
+    from confia_lean_auditor.dynamic.semantic_credit import DynamicCreditProvider
     semantic_call = SemanticProvider.__call__
     SemanticProvider.__call__ = lambda provider, request: gate.observe_semantic(
         semantic_call, provider, request)
+    credit_call = DynamicCreditProvider.__call__
+    DynamicCreditProvider.__call__ = lambda provider, request: gate.observe_semantic(
+        credit_call, provider, request, credit=True)
     generate = OpenAIPreparationProvider.generate
     OpenAIPreparationProvider.generate = lambda provider, operation, payload, response_type: gate.observe_preparation(
         generate, provider, operation, payload, response_type)
@@ -1421,11 +1580,14 @@ def main():
     if args.authorize_incident_126:
         print("RECUPERAÇÃO 126: até 3 chamadas gpt-4.1; nova preparação -> rubrica -> revisão. "
               "Causa de uso zero não resolvida; sem repetição, aumento de limites ou desbloqueio geral.", flush=True)
-    elif gate.operational:
-        print("OPERAÇÃO LIVE: dois motores existentes; reserva cumulativa US$ 100; ledger preservado.", flush=True)
+    elif operational_plan is not None:
+        print('RETOMADA AUTORIZADA: até', operational_plan['max_requests'],
+              'chamadas nesta sessão; sem repetição automática ou ampliação cumulativa.', flush=True)
     elif gate.halted and not (args.authorize_preparation_diagnostic or args.authorize_rubric_trial
                              or args.authorize_specialized_semantic):
-        raise SystemExit("LIVE bloqueado pelo histórico; autorize operação explicitamente, sem novos custos.")
+        raise SystemExit('LIVE bloqueado pelo histórico; revisão e autorização operacional necessárias.')
+    elif gate.operational:
+        print("OPERAÇÃO LIVE: dois motores existentes; reserva cumulativa US$ 100; ledger preservado.", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, workers=1)
 
 

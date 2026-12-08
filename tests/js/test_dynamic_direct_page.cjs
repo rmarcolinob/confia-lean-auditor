@@ -6,14 +6,16 @@ const pid='dyn_'+'d'.repeat(32),cid='case_'+'a'.repeat(32),reply=data=>({ok:true
 const field=(ui,label)=>walk(ui.root).find(n=>n.attributes['aria-label']===label);
 const button=(ui,label)=>walk(ui.root).find(n=>n.tag==='button'&&n.textContent===label);
 function fill(ui,label,value){const el=field(ui,label);assert(el,label);el.value=value;el.handlers.input?.();return el;}
-async function screen({existing=null,failure=false}={}){
+async function screen({existing=null,failure=false,configured=false,failSuggestion=false}={}){
  let doc=existing,accepted=false,lastRun=null,review=null,reconciliation=null;const writes=[];
  const ui=await pilot({initialSearch:'?view=new&mode=dynamic'+(existing?'&problem_id='+pid:''),mockFetch:async(url,options)=>{
-  if(url==='/dynamic/capabilities')return reply({rubric_suggestion_configured:false});
+  if(url==='/dynamic/capabilities')return reply({rubric_suggestion_configured:configured});
   if(url.startsWith('/dynamic/problems')){
    if(!options.body)return reply(url==='/dynamic/problems'?(doc?[doc]:[]):doc);const body=JSON.parse(options.body);writes.push({url,body,method:options.method});
    if(failure)return {ok:false,json:async()=>({detail:'Falha de armazenamento'})};
+   if(url.endsWith('/rubric-suggestion')&&failSuggestion)return {ok:false,json:async()=>({detail:{message:'Serviço interrompido; aguarde a liberação operacional.'}})};
    if(url==='/dynamic/problems')doc={revision:1,problem:{problem_id:pid},statements:[{...body,version_number:1}],rubrics:[],current_configuration:null};
+   else if(url.endsWith('/preparations'))doc={...doc,revision:doc.revision+1,current_preparation:{preparation_id:'new-prep',status:'REVIEW_REQUIRED',statement_version:doc.statements.length}};
    else if(url.endsWith('/statements')){assert.equal(body.expected_revision,doc.revision);doc={...doc,revision:doc.revision+1,statements:[...doc.statements,{...body,version_number:doc.statements.length+1}],current_configuration:null};}
    else if(url.endsWith('/approve')){assert.equal(body.expected_revision,doc.revision);assert.equal(body.acknowledge_warnings,true);doc={...doc,revision:doc.revision+1,current_configuration:{package:{package_id:'pkg'}},rubrics:doc.rubrics.map((r,i)=>i===doc.rubrics.length-1?{...r,status:'APPROVED'}:r)};}
    else {assert.equal(body.expected_revision,doc.revision);doc={...doc,revision:doc.revision+1,rubrics:[...doc.rubrics,{rubric_id:'r'+doc.revision,statement_version:doc.statements.at(-1).version_number,status:'DRAFT_TEACHER',criteria:body.criteria.map(c=>({...c,dependencies:c.dependencies||[],notes:c.notes||''})),review_warnings:[{requires_review:true,message:'Preparação pendente; revisão docente necessária.'}]}]};}
@@ -77,10 +79,30 @@ test('digital DYNAMIC executes shared pipeline and opens the shared workspace',a
  assert(ui.calls.some(c=>c.url.endsWith('/independent-reviews')&&c.options.method==='POST'));
  assert(ui.calls.some(c=>c.url.endsWith('/reconciliations')&&c.options.method==='POST'));
  assert.match(text(ui.root),/Provider desligado/);
+ assert.match(text(ui.root),/Correção não concluída/);
+ assert(!text(ui.root).includes('Análise concluída.'));
  assert(ui.reports.some(r=>r.data.score===null),
    'O resultado do motor, mesmo inconclusivo, deve aparecer no workspace');
  assert(!ui.calls.some(c=>c.options.method==='POST'&&/decision|release|publish/.test(c.url)));
  const input=writes.find(w=>w.url==='/tme/direct-solutions').body;assert.equal(input.solution,'x=5');assert(!input.original);
+});
+
+test('rubric retry reuses only the current valid preparation and never automatically repeats',async()=>{
+ for(const status of ['READY_FOR_REVIEW','REVIEW_REQUIRED','FAILED','SUPERSEDED']){
+  const existing={revision:4,problem:{problem_id:pid},statements:[{title:'',statement:'Resolva x²-7x+12=0.',max_score:'10',version_number:1}],rubrics:[],current_configuration:null,current_preparation:{preparation_id:'old-prep',status,statement_version:1}};
+  const {ui,writes}=await screen({existing,configured:true,failSuggestion:true});
+  await ui.click('Sugerir rubrica com IA');await flush();
+  const needsNew=['FAILED','SUPERSEDED'].includes(status);
+  assert.equal(writes.filter(w=>w.url.endsWith('/preparations')).length,needsNew?1:0);
+  assert.equal(writes.filter(w=>w.url.endsWith('/rubric-suggestion')).length,1);
+  assert.equal(writes.at(-1).body.preparation_id,needsNew?'new-prep':'old-prep');
+  assert.match(text(ui.root),/aguarde a liberação operacional/);
+  await flush();assert.equal(writes.filter(w=>w.url.endsWith('/rubric-suggestion')).length,1);
+  // A second explicit click may retry after operator release, without another preparation.
+  await ui.click('Sugerir rubrica com IA');
+  assert.equal(writes.filter(w=>w.url.endsWith('/preparations')).length,needsNew?1:0);
+  assert.equal(writes.filter(w=>w.url.endsWith('/rubric-suggestion')).length,2);
+ }
 });
 test('photo/upload never becomes a correction even with pre-existing digital text',async()=>{
  const {ui}=await screen();draft(ui);await approve(ui);await ui.click('Solução já digital');fill(ui,'Solução já digital','x=5');field(ui,'Confirmo o texto da solução').checked=true;

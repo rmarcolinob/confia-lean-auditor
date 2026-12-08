@@ -30,7 +30,7 @@ def guarded(operation, *args, **kwargs):
     try:
         return operation(*args, **kwargs)
     except ProviderFailure as exc:
-        raise HTTPException(503, dict(code=exc.code, message="Sugestão indisponível ou inválida. Recarregue para consultar o histórico e tente novamente.")) from None
+        raise HTTPException(503, dict(code=exc.code, message="Não foi possível concluir a sugestão. O enunciado e o histórico estão preservados. Se o serviço foi interrompido, aguarde a liberação operacional. Recarregue a questão antes de solicitar novamente; nenhuma rubrica foi aprovada automaticamente.")) from None
     except FileNotFoundError:
         raise HTTPException(404, "Problema ou versão não encontrado.") from None
     except (DynamicConflict, AssessmentIntegrityConflict, TranscriptionConflict, SubmissionConflict, ExamConflict) as exc:

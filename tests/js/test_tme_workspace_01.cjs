@@ -134,7 +134,7 @@ test('failed analysis stays technical and exposes retry while a decision remains
   const audit=run(null);audit.status='FAILED';audit.result=null;
   const ui=await pilot({auditRun:audit});await ui.click('Abrir');
   assert.match(text(ui.root),/Falha técnica/);assert.match(text(ui.root),/Não foi possível concluir a análise/);
-  assert.ok(walk(ui.root).some(e=>e.textContent==='Analisar com ConfIA'&&!e.disabled));
+  assert.ok(walk(ui.root).some(e=>e.textContent==='Tentar novamente'&&!e.disabled));
   assert.equal(walk(ui.root).filter(e=>e.dataset.mathematicalStatus==='refuted').length,0);
   assert.equal(walk(ui.root).find(e=>e.textContent==='Finalizar correção').disabled,false);
 });
@@ -182,6 +182,7 @@ test('compact layout moves its boundary before a fraction and expanded layout re
   section.updateStatementLayout();
   assert.equal(content.style.maxHeight,'70px');assert.equal(content.dataset.clipped,'true');
   await ui.click('Ver enunciado completo');
-  assert.equal(content.style.maxHeight,'none');assert.equal(content.dataset.clipped,'false');
+  // The approved dashboard keeps the expanded statement in its scrollable card.
+  assert.equal(content.style.maxHeight,'clamp(220px, 34dvh, 320px)');assert.equal(content.dataset.clipped,'false');
   assert.equal(component(ui,'problem-rich-text'),rich);
 });

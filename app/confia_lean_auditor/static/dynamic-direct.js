@@ -22,7 +22,10 @@
     }));
     const suggest=button('Sugerir rubrica com IA',()=>perform(async()=>{
       approved=false;intake.resetContext();await saveStatement();
-      doc=await request(`/dynamic/problems/${doc.problem.problem_id}/preparations`,{expected_revision:doc.revision});
+      // Reuse only the current preparation of the saved statement. Historical
+      // SUPERSEDED versions are never candidates for reactivation.
+      if(!doc.current_preparation||!['READY_FOR_REVIEW','REVIEW_REQUIRED'].includes(doc.current_preparation.status))
+        doc=await request(`/dynamic/problems/${doc.problem.problem_id}/preparations`,{expected_revision:doc.revision});
       const prep=doc.current_preparation;
       if(!prep||!['READY_FOR_REVIEW','REVIEW_REQUIRED'].includes(prep.status))throw Error('Preparação automática indisponível. A rubrica manual permanece disponível.');
       doc=await request(`/dynamic/problems/${doc.problem.problem_id}/rubric-suggestion`,{expected_revision:doc.revision,preparation_id:prep.preparation_id});

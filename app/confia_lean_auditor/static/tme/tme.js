@@ -6,9 +6,10 @@
   const Home = window.ConfiaTmeHome;
   const Workspace = window.ConfiaCorrectionWorkspace;
   const Views = window.ConfiaTmeViews;
-  const incompleteMessage = "Correção não concluída: há critérios pendentes e nenhuma nota final. Revise ou tente novamente.";
-  const incomplete = (c, run) => !c.dynamic_context && run?.status === "COMPLETED" &&
-    (c.exam_submission_id ? run.suggested_score == null : run.result?.score == null);
+  const incompleteMessage = "Correção não concluída: há critérios pendentes e nenhuma nota final. A solução está preservada. Se o serviço foi interrompido, aguarde a liberação operacional antes de solicitar nova análise.";
+  const incomplete = (c, run) => run?.status === "COMPLETED" &&
+    (c.exam_submission_id ? run.suggested_score == null || run.analysis_status === 'INCOMPLETE' :
+      c.dynamic_context ? local(c).reconciliation?.reconciled_suggested_score == null || Boolean(local(c).reconciliation?.technical_uncertainty) : run.result?.score == null);
   let fullExam, preparation;
   const viewNames = {home:"home",queue:"cases",cases:"cases",new:"new",results:"results",exams:"exams"};
   let currentURL = "", returnTo = {view:"cases",params:{}};
@@ -1058,14 +1059,19 @@
         saved.auditRequestKey ||= window.crypto.randomUUID();request.execution_key=saved.auditRequestKey;
       }
       const run = await post(`/tme/cases/${c.case_id}/audits`, request);
-      let pipelineError="";
+      let pipelineError="",dynamicReady=false;
       if(c.dynamic_context && window.ConfIADynamicCorrection){
-        try{await window.ConfIADynamicCorrection.complete({caseId:c.case_id,run,api,post});}
+        try{
+          const completed=await window.ConfIADynamicCorrection.complete({caseId:c.case_id,run,api,post});
+          saved.reconciliation=completed?.stale?null:completed?.reconciliation;
+          dynamicReady=Boolean(completed&&!completed.stale&&completed.reconciliation?.reconciled_suggested_score!=null&&!completed.reconciliation?.technical_uncertainty);
+          if(!dynamicReady)pipelineError=incompleteMessage;
+        }
         catch(error){pipelineError="Grader preservado. A revisão ou reconciliação não pôde ser concluída; retome no relatório. Nenhuma nota final foi confirmada.";}
       }
       delete saved.auditRequestKey;
       if(c.exam_submission_id || c.dynamic_context) saved.loaded=false;
-      saved.audits = [run, ...(saved.audits || []).filter(r => r.audit_run_id !== run.audit_run_id)]; state.message = run.stale ? "A leitura mudou durante a análise. O resultado foi preservado no histórico; reanalise a versão atual." : run.status === "COMPLETED" ? (incomplete(c, run) ? incompleteMessage : "Análise concluída.") : reanalysis ? "Não foi possível concluir a reanálise." : "Não foi possível concluir a análise matemática.";
+      saved.audits = [run, ...(saved.audits || []).filter(r => r.audit_run_id !== run.audit_run_id)]; state.message = run.stale ? "A leitura mudou durante a análise. O resultado foi preservado no histórico; reanalise a versão atual." : run.status === "COMPLETED" ? (incomplete(c, run)&&!dynamicReady ? incompleteMessage : "Análise concluída.") : reanalysis ? "Não foi possível concluir a reanálise." : "Não foi possível concluir a análise matemática.";
       if(pipelineError)state.message=pipelineError;
     } catch (_) { if(c.exam_submission_id||c.dynamic_context)saved.loaded=false;state.message = reanalysis ? "Não foi possível concluir a reanálise. Confira a versão atual e tente novamente." : "Não foi possível concluir a análise matemática. A solução permanece preservada; tente novamente."; }
     finally { state.busy = false; saved.processing = null; }

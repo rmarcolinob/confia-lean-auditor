@@ -13,6 +13,7 @@ import pytest
 
 from confia_lean_auditor.semantic_policy import tme
 from confia_lean_auditor.semantic_policy.minimal_review import digest, obtain_review
+from confia_lean_auditor.semantic_policy.tme_context import quotes_in_context
 from confia_lean_auditor.student_claims.sufficiency_requirements import CROSS_ITEM
 from confia_lean_auditor.tme.audit_models import TMEAuditResult
 from confia_lean_auditor.tme.accepted_audit import pauta_for
@@ -79,11 +80,11 @@ def test_exact_archived_failures_are_scope_errors_not_invalid_quotes_or_provider
         assert all(q in solution for q in trace['response']['quotes'])
         validated = obtain_review(lambda _:copy.deepcopy(trace['response']), trace['request'])
         assert validated['decision']=='met' and not validated.get('error_type')
-        assert not tme.quotes_in_context(validated, trace['request']['accepted_item_evidence'])
+        assert not quotes_in_context(validated, trace['request']['accepted_item_evidence'])
         contexts=tme.accepted_contexts(old.bridge, solution, items)
         _, permitted=tme.obligation_contexts(old.pauta, contexts, oid)
         assert {c['item_id'] for c in permitted}=={oid[0],'b'}
-        assert tme.quotes_in_context(validated, permitted)
+        assert quotes_in_context(validated, permitted)
 
 
 def test_unmodified_archived_gpt_responses_produce_seventeen_with_original_pauta():
@@ -158,7 +159,7 @@ def test_scope_remains_narrow_and_cannot_fill_missing_target_item(oid):
     old,traces,solution,items=archived()
     contexts=tme.accepted_contexts(old.bridge,solution,items)
     _,permitted=tme.obligation_contexts(old.pauta,contexts,oid)
-    assert not tme.quotes_in_context({'quotes':[{'text':items['a']}]},permitted)
-    assert not tme.quotes_in_context({'quotes':[{'text':'citação inventada'}]},permitted)
+    assert not quotes_in_context({'quotes':[{'text':items['a']}]},permitted)
+    assert not quotes_in_context({'quotes':[{'text':'citação inventada'}]},permitted)
     contexts.pop(oid[0])
     assert tme.obligation_contexts(old.pauta,contexts,oid)[1]==[]

@@ -1,0 +1,232 @@
+{
+  "base_commit": "626963a3f7022d75d1cac62f87bc7f0cf1aac87f",
+  "provider": "simulated_HTTP_transport_real_SDK",
+  "external_network": "blocked",
+  "live_validated": false,
+  "scenarios": [
+    {
+      "mode": "DYNAMIC",
+      "scenario": "correct",
+      "suggested_score": "10",
+      "max_score": 10.0,
+      "criteria": [
+        {
+          "criterion_id": "method",
+          "points": "4",
+          "reason": "Concordância semântica de pontuação e atendimento pela rubrica; confirmar com o professor."
+        },
+        {
+          "criterion_id": "roots",
+          "points": "6",
+          "reason": "Concordância semântica de pontuação e atendimento pela rubrica; confirmar com o professor."
+        }
+      ],
+      "teacher_final_score": "10",
+      "persistence_reloaded": true
+    },
+    {
+      "mode": "DYNAMIC",
+      "scenario": "partial",
+      "suggested_score": "6",
+      "max_score": 10.0,
+      "criteria": [
+        {
+          "criterion_id": "method",
+          "points": "4",
+          "reason": "Concordância semântica de pontuação e atendimento pela rubrica; confirmar com o professor."
+        },
+        {
+          "criterion_id": "roots",
+          "points": "2",
+          "reason": "Concordância semântica de pontuação e atendimento pela rubrica; confirmar com o professor."
+        }
+      ],
+      "teacher_final_score": "6",
+      "persistence_reloaded": true
+    },
+    {
+      "mode": "DYNAMIC",
+      "scenario": "wrong",
+      "suggested_score": "0",
+      "max_score": 10.0,
+      "criteria": [
+        {
+          "criterion_id": "method",
+          "points": "0",
+          "reason": "Concordância semântica de pontuação e atendimento pela rubrica; confirmar com o professor."
+        },
+        {
+          "criterion_id": "roots",
+          "points": "0",
+          "reason": "Concordância semântica de pontuação e atendimento pela rubrica; confirmar com o professor."
+        }
+      ],
+      "teacher_final_score": "0",
+      "persistence_reloaded": true
+    },
+    {
+      "mode": "DYNAMIC",
+      "scenario": "failure",
+      "suggested_score": null,
+      "max_score": 10.0,
+      "criteria": [
+        {
+          "criterion_id": "method",
+          "points": null,
+          "reason": "Falha técnica; pontos do Grader preservados, reconciliação pendente."
+        },
+        {
+          "criterion_id": "roots",
+          "points": null,
+          "reason": "Falha técnica; pontos do Grader preservados, reconciliação pendente."
+        }
+      ],
+      "teacher_final_score": null,
+      "persistence_reloaded": true
+    },
+    {
+      "mode": "SPECIALIZED",
+      "scenario": "correct",
+      "suggested_score": 20.0,
+      "max_score": 20.0,
+      "criteria": [
+        {
+          "criterion_id": "a",
+          "points": "3",
+          "reason": "HIGHEST_SATISFIED_BAND"
+        },
+        {
+          "criterion_id": "b",
+          "points": "5",
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "c",
+          "points": "6",
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "d",
+          "points": "6",
+          "reason": "CAPPED_SUM"
+        }
+      ],
+      "teacher_final_score": "20",
+      "persistence_reloaded": true,
+      "compiled_verified_student_checks": 2
+    },
+    {
+      "mode": "SPECIALIZED",
+      "scenario": "partial",
+      "suggested_score": 19.0,
+      "max_score": 20.0,
+      "criteria": [
+        {
+          "criterion_id": "a",
+          "points": "2",
+          "reason": "HIGHEST_SATISFIED_BAND"
+        },
+        {
+          "criterion_id": "b",
+          "points": "5",
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "c",
+          "points": "6",
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "d",
+          "points": "6",
+          "reason": "CAPPED_SUM"
+        }
+      ],
+      "teacher_final_score": "19",
+      "persistence_reloaded": true,
+      "compiled_verified_student_checks": 1
+    },
+    {
+      "mode": "SPECIALIZED",
+      "scenario": "wrong",
+      "suggested_score": 0.0,
+      "max_score": 20.0,
+      "criteria": [
+        {
+          "criterion_id": "a",
+          "points": "0",
+          "reason": "HIGHEST_SATISFIED_BAND"
+        },
+        {
+          "criterion_id": "b",
+          "points": "0",
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "c",
+          "points": "0",
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "d",
+          "points": "0",
+          "reason": "CAPPED_SUM"
+        }
+      ],
+      "teacher_final_score": "0",
+      "persistence_reloaded": true,
+      "compiled_verified_student_checks": 0
+    },
+    {
+      "mode": "SPECIALIZED",
+      "scenario": "failure",
+      "suggested_score": null,
+      "max_score": 20.0,
+      "criteria": [
+        {
+          "criterion_id": "a",
+          "points": null,
+          "reason": "HIGHEST_SATISFIED_BAND"
+        },
+        {
+          "criterion_id": "b",
+          "points": null,
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "c",
+          "points": null,
+          "reason": "CAPPED_SUM"
+        },
+        {
+          "criterion_id": "d",
+          "points": null,
+          "reason": "CAPPED_SUM"
+        }
+      ],
+      "teacher_final_score": null,
+      "persistence_reloaded": true,
+      "compiled_verified_student_checks": 0
+    }
+  ],
+  "tests": {
+    "integrated_acceptance_passed": 14,
+    "operational_recovery_passed": 23,
+    "failed": 0,
+    "javascript_passed": 760,
+    "live_controller_regression_passed": 159,
+    "updated_legacy_test_files_passed": 22
+  },
+  "operational_data_integrity": {
+    "files": 596,
+    "unchanged": true,
+    "ledger_sha256": "02cae4217100e4cfd2fa58083d6283c090e134260d7d8799a11c75d324763ecc"
+  },
+  "broader_regression": {
+    "initial_passed": 2302,
+    "initial_failed": 5,
+    "skipped_missing_local_data": 19,
+    "previously_failed_cases_rerun_passed": 5,
+    "unrestricted_suite_completed": false
+  }
+}

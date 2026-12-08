@@ -142,6 +142,7 @@ def test_shared_text_exam_vertical(setup,monkeypatch):
     run=audit_question(client,case)
     assert run['status']=='COMPLETED' and run['suggested_score']==10,run
     assert not run['suggestion_ready']
+    assert run['analysis_status']=='INCOMPLETE'  # Grader alone is not a completed correction.
     monkeypatch.setattr(router,'independent_review_service',lambda:DynamicReviewService(service(),ReviewerProvider()))
     url=f"/dynamic/attempts/{case['case_id']}/audits/{run['audit_run_id']}"
     response=client.post(url+'/independent-reviews',json={'execution_key':'r1'})
