@@ -136,7 +136,7 @@ class CaseStore:
                 handle.write(case.model_dump_json(indent=2).encode())
             os.replace(temporary, self.folder(case_id) / "case.json")
             from .home_summary import project_case
-            project_case(case, decision.decided_at, root=self.root)
+            project_case(case, decision.decided_at, root=self.root, decision=decision)
             return decision
 
     def decision(self, case_id, user):

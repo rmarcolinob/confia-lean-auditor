@@ -79,7 +79,22 @@ def case_entry(case):
                 source_mode=case.source_mode, submission_id=case.submission_id,
                 created_at=stamp(case.created_at), updated_at=stamp(case.created_at),
                 dynamic=bool(case.dynamic_context), decided=case.status == "DECIDED", transcription=None,
-                recognition=None, audit=None)
+                recognition=None, audit=None, decision=None)
+
+
+def decision_projection(decision):
+    """Disposable teacher grade metadata; never used for scoring or authorization.
+
+    An item-scoped decision remains item-scoped. A missing suggestion remains null;
+    zero is a genuine score. All values come from immutable confirmed decisions.
+    """
+    if decision is None:
+        return None
+    suggestion = decision.suggested_points
+    return dict(final_score=float(decision.final_points),
+                max_score=float(decision.max_points),
+                suggested_score=float(suggestion) if suggestion is not None else None,
+                item_id=getattr(decision, "tme_item_id", None))
 
 
 def apply_transcription(entry, record, revision, accepted_at=None):
@@ -238,7 +253,7 @@ class OperationalIndex:
         return dict(items=items, total=total, page=page, size=size, questions=available_questions)
 
 
-def project_case(case, updated_at=None, root=None):
+def project_case(case, updated_at=None, root=None, decision=None):
     if case.exam_submission_id:
         return
     def update(entries):
@@ -246,6 +261,9 @@ def project_case(case, updated_at=None, root=None):
         entry = case_entry(case)
         if previous:
             entry.update({k: previous[k] for k in ("updated_at", "transcription", "recognition", "audit")})
+            entry["decision"] = previous.get("decision")
+        if decision is not None:
+            entry["decision"] = decision_projection(decision)
         if updated_at:
             touch(entry, updated_at)
         entries[case.case_id] = entry
@@ -291,12 +309,20 @@ def operational_status(entry):
 
 
 def listing_case(entry):
+    # Queue reads only the disposable index, never student artifacts or graders.
     audit = entry["audit"] or {}
+    decision = entry.get("decision")
+    suggestion = decision.get("suggested_score") if decision else audit.get("score")
+    maximum = decision.get("max_score") if decision else audit.get("max_score")
+    final = decision.get("final_score") if decision else None
     return dict(case_id=entry["case_id"], exam_code=entry["exam_code"], problem_id=entry["problem_id"],
                 data_origin=entry.get("data_origin", "real"), demo_sample_groups=entry.get("demo_sample_groups", []),
                 source_mode=entry["source_mode"], operational_status=operational_status(entry),
-                updated_at=entry["updated_at"], suggested_score=audit.get("score"),
-                max_score=audit.get("max_score"), suggestion_available="score" in audit)
+                updated_at=entry["updated_at"], suggested_score=suggestion,
+                max_score=maximum, suggestion_available=bool(decision) or "score" in audit,
+                final_score=final, final_max_score=decision.get("max_score") if decision else None,
+                final_item_id=decision.get("item_id") if decision else None,
+                score_adjusted=final is not None and suggestion is not None and final != suggestion)
 
 
 def known_questions(entries):
@@ -394,6 +420,7 @@ def rebuild_index():
         decision = cases.decision(case.case_id, SimpleNamespace(user_id=case.created_by_user_id))
         if decision:
             e["decided"] = True
+            e["decision"] = decision_projection(decision)
             touch(e, decision.decided_at)
     if audits.root.is_symlink():
         raise ValueError("invalid audit directory")
@@ -413,7 +440,9 @@ def rebuild_index():
     for case in records:
         if not case.dynamic_context or not case.submission_id or case.exam_submission_id: continue
         entry=entries[case.case_id]
-        entry["decided"]=cases.decision(case.case_id,SimpleNamespace(user_id=case.created_by_user_id)) is not None
+        decision=cases.decision(case.case_id,SimpleNamespace(user_id=case.created_by_user_id))
+        entry["decided"]=decision is not None
+        entry["decision"]=decision_projection(decision)
         service=ReconciliationService(audits); run=service.current_run(case)
         reconciliation=service.current(case,run.audit_run_id) if run and run.status=="COMPLETED" else None
         if reconciliation and entry["audit"]:

@@ -130,3 +130,13 @@ body:is([data-view="cases"], [data-view="new"], [data-view="results"])
   :is(.workspace-shell, main, #app) {
   background: transparent;
 }
+
+/* CONFIA_QUEUE_GRADES_SCOPED_20261208: visual-only distinction between suggestion and teacher grade. */
+.tme-row-suggestion .tme-grade-confia { font-size: var(--confia-font-sm); color: var(--confia-muted); }
+.tme-row-suggestion .tme-grade-final { font-weight: 750; color: var(--confia-navy); line-height: 1.35; }
+.tme-row-suggestion .tme-grade-scope { display: block; color: var(--confia-blue-dark); font-weight: 650; }
+.tme-row-suggestion .tme-grade-adjusted { display: inline-block; width: fit-content; font-size: var(--confia-font-sm); font-weight: 700; color: var(--confia-blue-dark); background: var(--confia-blue-light); border-radius: 6px; padding: 2px 6px; }
+.tme-row-suggestion .tme-grade-manual { font-size: var(--confia-font-sm); color: var(--confia-muted); }
+@media (min-width:1100px) {
+  .tme-queue-head,.tme-queue-row { grid-template-columns: minmax(100px,1fr) minmax(120px,1.2fr) minmax(110px,.95fr) 115px minmax(165px,1.45fr) 130px 16px; }
+}

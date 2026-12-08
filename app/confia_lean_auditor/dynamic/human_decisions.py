@@ -192,19 +192,20 @@ def decide(case, body, user):
                 history=s.audits.submissions._transcription_history(run.transcription_id)
                 if history.revisions[-1].status != "ACCEPTED": raise DynamicConflict("Confira a transcrição.")
             sealed_write(folder / f"{len(chain)+1:06d}.json", record)
-        project_current(case, reconciliation, confirmed=True)
+        project_current(case, reconciliation, confirmed=True, decision=d)
         return d
 
 
-def project_current(case, reconciliation=None, confirmed=False):
+def project_current(case, reconciliation=None, confirmed=False, decision=None):
     """Disposable Home projection only; no authorization or scoring reads it."""
     if case.exam_submission_id: return
-    from confia_lean_auditor.tme.home_summary import _publish
+    from confia_lean_auditor.tme.home_summary import _publish, decision_projection
 
     def update(entries):
         e = entries[case.case_id]
         e["dynamic"] = True
         e["decided"] = confirmed
+        e["decision"] = decision_projection(decision) if confirmed else None
         a = e.get("audit")
         if a:
             a.setdefault("grader_score", a["score"])
