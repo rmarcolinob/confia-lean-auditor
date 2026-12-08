@@ -61,12 +61,45 @@ RECOVERY_MAX_REQUESTS = 40
 
 
 def recoverable_operation(halt, response, resume):
-    """No retry on refusal, validation error, manual STOP or uncertain transport."""
+    """Require new consent; only the diagnosed, bounded incident 130 is eligible.
+
+    Generic content validation errors remain blocked. The response-130 exception
+    requires the original successful transport and its specific ledger envelope,
+    plus the prior authorized recovery. It never validates or approves the rubric.
+    """
     if halt is None:
         return resume is not None  # An interrupted session still needs new consent.
     if halt.get('failure_kind') == 'operational_window_exhausted':
         return resume is not None
     response = response or {}
+    if halt.get('failure_kind') == 'content_validation_error':
+        # The historical call 130 completed HTTP transport but its rubric was
+        # rejected by the existing Pydantic validators (five documented errors).
+        # No general recovery from malformed outputs, refusal or unknown errors.
+        return (
+            halt.get('call') == 130
+            and halt.get('error_type') == 'ProviderFailure'
+            and response.get('call') == 130
+            and response.get('schema_name') == 'SuggestedRubric'
+            and response.get('model') == MODEL_PREPARATION
+            and response.get('status') == 'completed'
+            and response.get('http_status') == 200
+            and type(response.get('input_tokens')) is int
+            and response['input_tokens'] == 4173
+            and type(response.get('output_tokens')) is int
+            and response['output_tokens'] == 1606
+            and response.get('max_output_tokens') == 10000
+            and not response.get('incomplete_reason')
+            and not response.get('refusal')
+            and not response.get('provider_error_code')
+            and not response.get('provider_error_type')
+            and isinstance(resume, dict)
+            and resume.get('starting_calls') == 128
+            and resume.get('problem_id') == INCIDENT_126_PROBLEM
+            and resume.get('rubric_schema_version') == 'SuggestedRubric.v2'
+            and resume.get('authorization_scope') ==
+                'existing_teacher_workflows_SPECIALIZED_and_DYNAMIC'
+        )
     return (halt.get('failure_kind') == 'provider_incomplete'
             and response.get('status') == 'incomplete' and response.get('http_status') == 200
             and response.get('incomplete_reason') == 'max_output_tokens'
