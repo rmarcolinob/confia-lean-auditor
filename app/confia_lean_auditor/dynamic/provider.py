@@ -11,6 +11,7 @@ from .preparation_models import GenerationProvenance, PreparationProposal
 PROMPT_VERSION = 'dynamic-dy2.v1'
 PREPARATION_PROMPT_VERSION = 'dynamic-preparation.v2'
 PREPARATION_SCHEMA_VERSION = 'PreparationProposal.v2'
+RUBRIC_SCHEMA_VERSION = 'SuggestedRubric.v2'  # Bounded Decimal spelling for all rubric score fields.
 # Explicit constructor opt-in only. No current service enables this contract.
 DRAFT_PREPARATION_PROMPT_VERSION = 'dynamic-preparation-draft-provider.v1'
 DRAFT_PREPARATION_PROMPT = '''Prepare a mathematics problem for teacher review, in Portuguese.
@@ -150,7 +151,9 @@ class OpenAIPreparationProvider:
                                 ';internal=' + PREPARATION_SCHEMA_VERSION) if use_draft else None
         meta = GenerationProvenance(provider='openai', requested_model=model,
             returned_model=response.model, reasoning_effort=effort, prompt_version=(DRAFT_PREPARATION_PROMPT_VERSION + ':' + operation if use_draft else PREPARATION_PROMPT_VERSION + ':' + operation if operation in {'prepare', 'study_prepare'} else 'self-study-feedback.v2' if operation=='study_feedback' else PROMPT_VERSION + ':' + operation + (':credit-v1' if operation=='rubric' else '')),
-            schema_version=draft_schema_version if use_draft else PREPARATION_SCHEMA_VERSION if response_type is PreparationProposal else response_type.__name__ + '.v1',
+            schema_version=(draft_schema_version if use_draft else PREPARATION_SCHEMA_VERSION
+                            if response_type is PreparationProposal else RUBRIC_SCHEMA_VERSION
+                            if response_type.__name__ == 'SuggestedRubric' else response_type.__name__ + '.v1'),
             input_sha256=canonical_sha256(payload), output_sha256=canonical_sha256(raw),
             response_id=response.id, created_at=datetime.now(timezone.utc), code_sha=sha,
             max_output_tokens=limit, raw_output=raw,
@@ -184,18 +187,28 @@ def generation_schema(schema):
     # trailing zeros. Use a bounded wire spelling; the DY1 Decimal validator
     # remains the authority for range, precision and sums after generation.
     result = strict_schema(schema)
+    decimal_string = dict(type='string', pattern=r'^(0|[1-9][0-9]{0,3})(\.[0-9]{1,2})?$')
     def visit(node):
         if isinstance(node, list):
             for child in node: visit(child)
         elif isinstance(node, dict):
             for key in ('max_score', 'max_points'):
                 if key in node.get('properties', {}):
-                    node['properties'][key] = dict(type='string', pattern=r'^(0|[1-9][0-9]{0,3})(\.[0-9]{1,2})?$')
+                    node['properties'][key] = dict(decimal_string)
             if 'criteria' in node.get('properties', {}):
                 node['properties']['criteria']['maxItems'] = 8
                 node['properties']['criteria']['minItems'] = 1
             for child in node.values(): visit(child)
     visit(result)
+    # Credit fields were added after the original max_score/max_points adapter.
+    # Normalize their wire spelling too; retain nullable mathematical thresholds
+    # and every existing Pydantic range, precision, sum and dependency validator.
+    for definition, field, nullable in (('CreditLevel', 'points', False),
+                                        ('DependencyRule', 'minimum_points', True)):
+        properties = result.get('$defs', {}).get(definition, {}).get('properties', {})
+        if field in properties:
+            bounded = dict(decimal_string)
+            properties[field] = dict(anyOf=[bounded, dict(type='null')]) if nullable else bounded
     return result
 
 # Same structured transport, separate pedagogical context; no rubric approval.

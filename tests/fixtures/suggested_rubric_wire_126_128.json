@@ -1,0 +1,298 @@
+{
+  "$defs": {
+    "CreditLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "level_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Level Id",
+          "type": "string"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+              "type": "string"
+            }
+          ],
+          "title": "Points"
+        },
+        "description": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "level_id",
+        "points",
+        "description"
+      ],
+      "title": "CreditLevel",
+      "type": "object"
+    },
+    "CriterionEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "mathematical_objective": {
+          "title": "Mathematical Objective",
+          "type": "string"
+        },
+        "related_reference_claims": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Related Reference Claims",
+          "type": "array"
+        },
+        "accepted_alternative_strategies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Accepted Alternative Strategies",
+          "type": "array"
+        },
+        "verifier_hints": {
+          "items": {
+            "enum": [
+              "EXACT_ARITHMETIC",
+              "SYMBOLIC_ALGEBRA",
+              "NUMERICAL",
+              "FINITE_ENUMERATION",
+              "DETERMINISTIC",
+              "LEAN_CANDIDATE",
+              "SEMANTIC_RESIDUAL",
+              "REVIEW_ONLY"
+            ],
+            "type": "string"
+          },
+          "title": "Verifier Hints",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mathematical_objective",
+        "related_reference_claims",
+        "accepted_alternative_strategies",
+        "verifier_hints",
+        "warnings"
+      ],
+      "title": "CriterionEvidence",
+      "type": "object"
+    },
+    "DependencyRule": {
+      "additionalProperties": false,
+      "properties": {
+        "criterion_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "MATHEMATICAL",
+            "PROCEDURAL",
+            "CARRY_FORWARD"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "condition": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Condition",
+          "type": "string"
+        },
+        "minimum_points": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Minimum Points"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "kind",
+        "condition",
+        "minimum_points"
+      ],
+      "title": "DependencyRule",
+      "type": "object"
+    },
+    "RubricCriterion": {
+      "additionalProperties": false,
+      "properties": {
+        "credit_levels": {
+          "items": {
+            "$ref": "#/$defs/CreditLevel"
+          },
+          "maxItems": 20,
+          "title": "Credit Levels",
+          "type": "array"
+        },
+        "dependency_rules": {
+          "items": {
+            "$ref": "#/$defs/DependencyRule"
+          },
+          "maxItems": 100,
+          "title": "Dependency Rules",
+          "type": "array"
+        },
+        "criterion_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "max_points": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,3})(\\.[0-9]{1,2})?$"
+        },
+        "order": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Order",
+          "type": "integer"
+        },
+        "dependencies": {
+          "items": {
+            "pattern": "^[A-Za-z0-9_-]{1,80}$",
+            "type": "string"
+          },
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "notes": {
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        },
+        "teacher_guidance": {
+          "maxLength": 2000,
+          "title": "Teacher Guidance",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CriterionEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "credit_levels",
+        "dependency_rules",
+        "criterion_id",
+        "title",
+        "description",
+        "max_points",
+        "order",
+        "dependencies",
+        "notes",
+        "teacher_guidance",
+        "evidence"
+      ],
+      "title": "RubricCriterion",
+      "type": "object"
+    },
+    "Warning": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 3000,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "requires_review": {
+          "title": "Requires Review",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "requires_review"
+      ],
+      "title": "Warning",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "max_score": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})(\\.[0-9]{1,2})?$"
+    },
+    "criteria": {
+      "items": {
+        "$ref": "#/$defs/RubricCriterion"
+      },
+      "maxItems": 8,
+      "title": "Criteria",
+      "type": "array",
+      "minItems": 1
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/Warning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "max_score",
+    "criteria",
+    "warnings"
+  ],
+  "title": "SuggestedRubric",
+  "type": "object"
+}
