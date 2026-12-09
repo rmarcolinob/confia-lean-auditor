@@ -116,6 +116,10 @@ class DynamicReviewService:
             self.audits.submissions.assert_tme_editable(case.submission_id)
         run = self.audit_for(case, run_id, current=True)
         context, statement, rubric, preparation = case_context(case)
+        from .scoring_paths import diagnose_scoring_paths, explain_scoring_path_diagnostic
+        path_diagnostic = diagnose_scoring_paths(rubric)
+        if path_diagnostic["requires_rubric_repair"]:
+            raise DynamicConflict(explain_scoring_path_diagnostic(path_diagnostic))
         review_id = self.identity(case, run, key)
         with self.audits._request_lock(review_id):
             if self.root.is_symlink():

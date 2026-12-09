@@ -10,6 +10,7 @@ from .reconciliation_models import CriterionReconciliation
 from .semantic_provenance import assess_with_provenance, summarize, evaluation_record
 from .semantic_credit import extended, points_for, valid_level, VERSION as CREDIT_VERSION
 from .dependencies import assess_dependencies, blocked, opinions
+from .scoring_paths import guard_reconciliation_rows, stop_before_semantic_grading
 
 
 def enabled(context):
@@ -35,6 +36,9 @@ def claims_for(trace, prefix):
 
 
 def augment(result, source, statement, rubric, provider=None):
+    path_guard = stop_before_semantic_grading(result, rubric)
+    if path_guard is not None:
+        return path_guard
     if not any(d.review_required for d in result.decisions) and not any(c.dependency_rules for c in rubric.criteria):
         return result
     criteria={c.criterion_id:c for c in rubric.criteria}
@@ -223,7 +227,7 @@ def reconcile(grader,review,rubric):
         if blocked(assessments[row.criterion_id]) and row.status!='TECHNICAL_ERROR':
             rows[index]=row.model_copy(update=dict(status='REVIEW_REQUIRED',automation='REVIEW_ONLY',review_required=True,
                 reason=row.reason+' Dependência ainda não resolvida na reconciliação.'))
-    return rows
+    return guard_reconciliation_rows(rows, rubric)
 
 
 class TeacherPreparationProvider:
