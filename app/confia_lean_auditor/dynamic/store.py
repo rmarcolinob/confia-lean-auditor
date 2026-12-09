@@ -241,6 +241,13 @@ class DynamicStore(AssessmentStore):
             if package.rubric_id != rubric_id or package.statement_version != len(document.statements):
                 raise DynamicConflict("Aprove somente a última rubrica do enunciado atual.")
             rubric = next(r for r in document.rubrics if r.rubric_id == rubric_id)
+            # New AI rubrics cannot be approved with unreachable full-credit paths.
+            # Historical records and direct teacher rubrics are not reinterpreted.
+            if rubric.generation:
+                from .rubric_objectives import assess_objective_coverage
+                coverage = assess_objective_coverage(rubric)
+                if coverage["requires_revision"]:
+                    raise DynamicConflict(coverage["message"])
             if not rubric.criteria:
                 raise DynamicConflict("Uma rubrica vazia não pode ser aprovada.")
             if any(a.rubric_id == rubric_id for a in document.approvals):

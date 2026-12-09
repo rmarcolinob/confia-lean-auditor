@@ -127,6 +127,10 @@ class PreparationService:
 
 def rubric_warnings(suggested, preparation, review):
     warnings = list(suggested.warnings) + list(review.warnings)
+    from .rubric_objectives import assess_objective_coverage
+    coverage = assess_objective_coverage(suggested, review)
+    if coverage["requires_revision"]:
+        warnings.append(warning("ALTERNATIVE_PATH_COVERAGE", coverage["message"]))
     checks = {c.claim_id:c for c in preparation.analysis.verifier_plan}
     strategies = {s.strategy_id for s in preparation.proposal.alternative_strategies}
     seen = set()

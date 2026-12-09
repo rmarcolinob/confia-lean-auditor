@@ -11,6 +11,7 @@ from .preparation_models import GenerationProvenance, PreparationProposal
 PROMPT_VERSION = 'dynamic-dy2.v1'
 PREPARATION_PROMPT_VERSION = 'dynamic-preparation.v2'
 PREPARATION_SCHEMA_VERSION = 'PreparationProposal.v2'
+RUBRIC_OBJECTIVES_PROMPT_VERSION = 'objectives-v1'
 RUBRIC_SCHEMA_VERSION = 'SuggestedRubric.v2'  # Bounded Decimal spelling for all rubric score fields.
 # Explicit constructor opt-in only. No current service enables this contract.
 DRAFT_PREPARATION_PROMPT_VERSION = 'dynamic-preparation-draft-provider.v1'
@@ -106,6 +107,45 @@ MANDATORY CROSS-FIELD RULES. Check every criterion before returning JSON:
    approval remains obligatory; never grade or approve a student here.
 """
 
+# OBJECTIVE-COVERAGE: dynamic-rubric-objectives.v1; advisory and bounded additive scoring.
+PROMPTS['rubric'] += """
+OBJECTIVE-COVERAGE RULE FOR ALL NEW RUBRICS:
+Each ADDITIVE criterion represents a DISTINCT mathematical obligation, not a
+preferred proof technique. A correct complete solution by ANY legitimate
+strategy in the preparation must be able to satisfy ALL relevant obligations
+and earn max_score, without repeating equivalent justification for more points.
+Do not score alternative methods as separate additive criteria. For instance,
+proving a divisibility fact by factorization and proving the same fact by modular
+arithmetic are alternatives to satisfy ONE mathematical objective, not two
+cumulative objectives. A student using one correct method must never need to
+also perform a second valid method merely to earn the full score.
+If a problem requires multiple distinct mathematical obligations, split credit
+by those obligations (e.g. prove divisibility by each of two coprime factors,
+then combine them), and list all valid methods under each obligation's
+accepted_alternative_strategies. Do not invent claims, missing justifications,
+extra constraints, a mandated technique, or an ad hoc score normalization.
+Make every full-credit method capable of reaching the rubric's exact max_score
+using the additive points. Provide partial levels ONLY for real partial
+mathematical development, never for a different complete method.
+A dependency must be logically necessary for the objective, not a prerequisite
+that only one of several valid proof methods happens to use.
+If such a method-neutral, non-overlapping rubric cannot be constructed from
+supplied evidence, disclose the ambiguity as a warning requiring teacher
+revision. Do not silently fix point weights or claim formal certification.
+"""
+PROMPTS['review_rubric'] += """
+OBJECTIVE-COVERAGE: inspect whether any complete valid strategy can earn
+max_score with the additive criteria ALONE. Detect whether two criteria award
+points for substitute methods proving the SAME mathematical obligation.
+Flag overlap_detected when such criteria would double count a justification.
+Flag unjustified_single_strategy when full credit requires a preferred
+method although a legitimate alternative exists. Examine dependency paths:
+method-dependent prerequisites cannot block a complete alternative.
+If a path is underweighted, explain its attainable maximum and why the
+teacher must edit the rubric before assigning grades. Do NOT redistribute
+points, change the JSON contract, approve a rubric or grade the student.
+"""
+
 # Examples explain the existing bounded contract; they are not problem-specific rules.
 PROMPTS['prepare'] += '''
 CheckSpec representation examples (not solutions to the supplied problem):
@@ -182,7 +222,7 @@ class OpenAIPreparationProvider:
         draft_schema_version = (DRAFT_VERSION + ';adapter=' + ADAPTER_VERSION +
                                 ';internal=' + PREPARATION_SCHEMA_VERSION) if use_draft else None
         meta = GenerationProvenance(provider='openai', requested_model=model,
-            returned_model=response.model, reasoning_effort=effort, prompt_version=(DRAFT_PREPARATION_PROMPT_VERSION + ':' + operation if use_draft else PREPARATION_PROMPT_VERSION + ':' + operation if operation in {'prepare', 'study_prepare'} else 'self-study-feedback.v2' if operation=='study_feedback' else PROMPT_VERSION + ':' + operation + (':credit-v2' if operation in {'rubric','study_rubric'} else '')),
+            returned_model=response.model, reasoning_effort=effort, prompt_version=(DRAFT_PREPARATION_PROMPT_VERSION + ':' + operation if use_draft else PREPARATION_PROMPT_VERSION + ':' + operation if operation in {'prepare', 'study_prepare'} else 'self-study-feedback.v2' if operation=='study_feedback' else PROMPT_VERSION + ':' + operation + (':credit-v2:' + RUBRIC_OBJECTIVES_PROMPT_VERSION if operation in {'rubric','study_rubric'} else ':' + RUBRIC_OBJECTIVES_PROMPT_VERSION if operation=='review_rubric' else '')),
             schema_version=(draft_schema_version if use_draft else PREPARATION_SCHEMA_VERSION
                             if response_type is PreparationProposal else RUBRIC_SCHEMA_VERSION
                             if response_type.__name__ == 'SuggestedRubric' else response_type.__name__ + '.v1'),
